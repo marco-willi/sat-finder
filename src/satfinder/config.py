@@ -1,90 +1,85 @@
-"""Configuration constants shared across modules.
+"""Paths and region configuration.
 
-Single source of truth for all dimensions, paths, and display settings.
-These values are also injected into the JavaScript viewer via data attributes.
+Large data (tiles, embeddings) lives in ``SATFINDER_DATA_DIR`` (default ``<repo>/data``, which is
+persistent because ``/workspace`` is bind-mounted from the host). Regions are plain YAML files in
+``configs/regions`` so that exact demo boundaries are config, not code.
 """
+
+from __future__ import annotations
 
 import os
 from pathlib import Path
 
-# =============================================================================
-# City Configurations
-# =============================================================================
+import yaml
+from pydantic import BaseModel, Field, model_validator
 
-CITIES = {
-    "graz": {
-        "name": "Graz",
-        "img_w": 6656,
-        "img_h": 6912,
-        "grid_w": 416,
-        "grid_h": 432,
-        "dzi_url": "/static/tiles_graz/scene.dzi",
-        "embeddings_file": "graz_embeddings.npz",
-        "map_file": "graz.jpg",
-    },
-}
+REPO_ROOT = Path(__file__).resolve().parents[2]
+REGIONS_DIR = REPO_ROOT / "configs" / "regions"
 
-DEFAULT_CITY = "graz"
+PATCH_SIZE = 16  # DINOv3 ViT-L/16 patch size in pixels
+TILE_SIZE = 256  # WMTS (Web Mercator "google3857") tile size in pixels
 
-# =============================================================================
-# Legacy Image and Embedding Dimensions (for backward compatibility)
-# =============================================================================
 
-# Map image dimensions in pixels (Vienna default)
-IMG_W = CITIES[DEFAULT_CITY]["img_w"]
-IMG_H = CITIES[DEFAULT_CITY]["img_h"]
+def data_dir() -> Path:
+    """Root directory for downloaded imagery and computed features."""
+    return Path(os.environ.get("SATFINDER_DATA_DIR", REPO_ROOT / "data")).expanduser()
 
-# DINOv3 embedding grid dimensions (tokens)
-GRID_W = CITIES[DEFAULT_CITY]["grid_w"]
-GRID_H = CITIES[DEFAULT_CITY]["grid_h"]
 
-# DINO patch size (pixels per token)
-PATCH_SIZE = 16
+class BBox(BaseModel):
+    """Geographic bounding box in WGS84 degrees."""
 
-# =============================================================================
-# Paths
-# =============================================================================
+    min_lat: float
+    max_lat: float
+    min_lon: float
+    max_lon: float
 
-# Base directories - use environment variable or fall back to /app for Docker
-APP_ROOT = Path(os.environ.get("APP_ROOT", "/app"))
+    @model_validator(mode="after")
+    def _check_order(self) -> BBox:
+        if not (self.min_lat < self.max_lat and self.min_lon < self.max_lon):
+            raise ValueError(f"degenerate bbox: {self}")
+        return self
 
-# Check if we're in development (repo structure) or production (Docker)
-PACKAGE_DIR = Path(__file__).parent
-_dev_root = PACKAGE_DIR.parent.parent  # src/satfinder -> src -> repo_root
 
-# Use dev root if assets exist there, otherwise use APP_ROOT
-if (_dev_root / "assets").exists():
-    REPO_ROOT = _dev_root
-else:
-    REPO_ROOT = APP_ROOT
+class Source(BaseModel):
+    """Imagery source (currently only WMTS XYZ-style tile servers)."""
 
-ASSETS_DIR = REPO_ROOT / "assets"
-STATIC_DIR = REPO_ROOT / "static"
+    kind: str = "wmts"
+    url_template: str  # with {z} {y} {x}
+    layer: str = ""
 
-# =============================================================================
-# URLs (for client-side resources)
-# =============================================================================
 
-DZI_URL = "/static/tiles/scene.dzi"
-OSD_JS_URL = "/static/js/openseadragon.min.js"
+class Region(BaseModel):
+    """A named area at a fixed zoom: bbox + zoom + imagery source (+ attribution)."""
 
-# =============================================================================
-# Display Settings
-# =============================================================================
+    name: str
+    bbox: BBox
+    zoom: int = Field(ge=0, le=22)
+    source: Source
+    attribution: str = ""
 
-# Grid overlay
-MIN_GRID_SPACING_PX = 12  # Minimum screen pixels between grid lines
-GRID_OPACITY = 0.25
+    def data_path(self) -> Path:
+        """Directory holding all raw imagery for this region."""
+        return data_dir() / "regions" / self.name
 
-# Heatmap overlay
-DEFAULT_HEATMAP_OPACITY = 0.6
 
-# Viewer dimensions
-VIEWER_HEIGHT_PX = 700
+def check_region_layer(region: Region, imagery_layer: str) -> None:
+    """Refuse to serve features over a different imagery layer (the basemap would not match)."""
+    if region.source.layer != imagery_layer:
+        same = sorted(
+            p.stem
+            for p in REGIONS_DIR.glob("*.yaml")
+            if (yaml.safe_load(p.read_text()) or {}).get("source", {}).get("layer") == imagery_layer
+        )
+        raise ValueError(
+            f"region {region.name!r} serves layer {region.source.layer!r} but the feature store "
+            f"was extracted from {imagery_layer!r}; pick a matching region, e.g. {same}"
+        )
 
-# =============================================================================
-# Algorithm Settings
-# =============================================================================
 
-# Weight for negative examples in similarity computation
-NEGATIVE_WEIGHT = 0.5
+def load_region(name: str) -> Region:
+    """Load ``configs/regions/<name>.yaml``."""
+    path = REGIONS_DIR / f"{name}.yaml"
+    if not path.exists():
+        known = sorted(p.stem for p in REGIONS_DIR.glob("*.yaml"))
+        raise FileNotFoundError(f"unknown region {name!r}; known: {known}")
+    return Region.model_validate(yaml.safe_load(path.read_text()))

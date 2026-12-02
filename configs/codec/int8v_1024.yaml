@@ -1,0 +1,5 @@
+id: int8v_1024
+description: Like int8_1024 but with a float16 scale per vector (compared against per-dimension scales).
+stages:
+  - l2norm
+  - {int8: {granularity: vector}}

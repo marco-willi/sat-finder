@@ -1,0 +1,6 @@
+id: tq2_1024
+description: TurboQuant (arXiv:2504.19874, MSE variant) at 2 bits per coordinate on the unit-normalised 1024-d vectors.
+stages:
+  - l2norm
+  - {rotate: {seed: 0}}
+  - {tq: {bits: 2}}

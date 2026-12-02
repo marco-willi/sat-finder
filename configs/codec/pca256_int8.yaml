@@ -1,0 +1,6 @@
+id: pca256_int8
+description: PCA 1024 -> 256, then INT8 per dimension. 8x smaller than fp16 (the deploy candidate).
+stages:
+  - l2norm
+  - {pca: {dim: 256}}
+  - {int8: {granularity: dim}}

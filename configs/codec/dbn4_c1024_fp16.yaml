@@ -1,0 +1,8 @@
+id: dbn4_c1024_fp16
+variant: debiased-noise-s4
+description: Phase 3.2 (INSID3) — project out the top-4 positional directions estimated from a Gaussian-noise window (basis noise_window), then centre (full-rank PCA) and store fp16.
+stages:
+  - l2norm
+  - {debias: {basis: noise_window, s: 4}}
+  - {pca: {dim: 1024}}
+  - fp16

@@ -1,0 +1,10 @@
+# Inner-city pilot area (~5 x 5 km, districts 1-9 incl. Donaukanal / Prater edge).
+# Contains vienna_central_v1. Used for the compression benchmark (Phase B).
+name: vienna_pilot_inner
+bbox: {min_lat: 48.185, max_lat: 48.230, min_lon: 16.335, max_lon: 16.405}
+zoom: 18
+source:
+  kind: wmts
+  url_template: "https://mapsneu.wien.gv.at/wmts/lb2024/farbe/google3857/{z}/{y}/{x}.jpeg"
+  layer: lb2024
+attribution: "Datenquelle: Stadt Wien – data.wien.gv.at (CC BY 4.0)"

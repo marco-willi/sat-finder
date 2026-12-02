@@ -1,33 +1,37 @@
-FROM python:3.11-slim
+# Demo image for the Hugging Face "CPU Basic" Space (2 vCPU, 16 GB RAM, port 7860).
+# Online code only: numpy/pillow/fastapi, NO torch/timm/opencv (extraction is offline).
+# The feature store is not in the image: app.py downloads it from the HF Dataset revision pinned in
+# configs/deploy.yaml (docs/designs/publish_demo.md §3).
+#   make docker            (build + run with --cpus=2 --memory=16g)
+#   local store, no download:
+#   docker run --rm --cpus=2 --memory=16g -p 7860:7860 -v "$PWD/data/features:/data/features:ro" \
+#       -e SATFINDER_NO_DOWNLOAD=1 satfinder-app
+FROM python:3.14-slim
 
-ENV DEBIAN_FRONTEND=noninteractive \
-    PIP_NO_CACHE_DIR=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PYTHONUNBUFFERED=1
+ENV PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl wget ca-certificates git \
-    ffmpeg libglib2.0-0 libsm6 libxext6 libxrender1 libgl1 \
-    && rm -rf /var/lib/apt/lists/*
+# HF Spaces run the container as uid 1000
+RUN useradd -m -u 1000 user && mkdir -p /data /app && chown user /data /app
+USER user
 
 WORKDIR /app
+COPY --chown=user pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --no-default-groups --group app --no-install-project
 
-# Copy package definition and requirements first for better caching
-COPY pyproject.toml .
-COPY requirements.txt .
-COPY src/ src/
+COPY --chown=user src/ src/
+COPY --chown=user configs/deploy.yaml configs/
+COPY --chown=user configs/presets/ configs/presets/
+COPY --chown=user configs/regions/ configs/regions/
+COPY --chown=user static/ static/
+COPY --chown=user app.py ./
+# option 2 (deploy.yaml default_store): the small default store served from the first second
+# (`make default-store`; the directory holds only a README otherwise)
+COPY --chown=user data/default/ default/
+RUN uv sync --frozen --no-dev --no-default-groups --group app
 
-# Install dependencies
-RUN pip install --upgrade pip && pip install -r requirements.txt
-
-# Copy application code and assets
-COPY app.py .
-COPY static/ static/
-COPY assets/ assets/
-
-# Expose HF Spaces default port
+# /data is writable and ephemeral (free Space disk does not survive restarts); HF_HOME keeps the hub
+# cache out of /data/features
+ENV PATH="/app/.venv/bin:$PATH" SATFINDER_DATA_DIR=/data HF_HOME=/data/.hf PORT=7860
 EXPOSE 7860
-
-# Run the application
 CMD ["python", "app.py"]

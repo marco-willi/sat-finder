@@ -1,0 +1,6 @@
+id: pca256u_fp16
+description: Diagnostic. PCA 1024 -> 256 *without* mean-centring (projection onto the top principal directions of the uncentred sample); isolates the effect of centring inside pca256_*.
+stages:
+  - l2norm
+  - {pca: {dim: 256, center: false}}
+  - fp16

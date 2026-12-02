@@ -1,0 +1,6 @@
+id: pca256_fp16
+description: PCA 1024 -> 256 only (fp16 coordinates), to separate the loss of PCA from the loss of quantisation.
+stages:
+  - l2norm
+  - {pca: {dim: 256}}
+  - fp16

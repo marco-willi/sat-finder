@@ -1,0 +1,15 @@
+.git
+.venv
+data/*
+!data/default/
+logs
+notebooks
+tests
+docs
+scripts
+.pi
+.claude
+.devcontainer
+static/tiles*
+__pycache__
+*.pyc

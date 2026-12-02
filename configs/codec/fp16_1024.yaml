@@ -1,0 +1,3 @@
+id: fp16_1024
+description: Baseline - the original DINOv3-SAT embeddings in half precision (reference and reranking).
+stages: [fp16]

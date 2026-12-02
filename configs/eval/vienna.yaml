@@ -1,0 +1,53 @@
+# Evaluation sets from the City of Vienna's cadastral map (FMZK, open data, CC BY 4.0).
+# Built by `uv run python scripts/build_eval_dataset.py --config vienna [--areas ...]` into
+# <data>/eval/<area>/ (eval.npz, <category>.geojson, completeness.geojson, meta.json).
+#
+# Every area is labelled exhaustively by the FMZK and split west = train | gutter | east = test, so
+# seeds always come from a different place than the scored patches. Areas are geographically
+# separated (no overlap) and lie in different parts of the city.
+#
+# kind: object -> compact objects (object-level recall is meaningful)
+#       area   -> area-like classes (report patch-level metrics; "objects" are arbitrary polygon parts)
+# evaluate: false -> built (for provenance) but not benchmarked
+
+source: fmzk
+thresholds: {positive: 0.3, negative: 0.05}
+split: {test_fraction: 0.4, gutter: 16}
+
+categories:
+  swimming_pool:
+    layer: FMZKGEWOGD
+    classes: ["Schwimmbecken"]
+    kind: object
+    drop_indoor: true
+    evaluate: false  # lb2024 is a spring flight: only 13-17 of 89 pilot pools are visibly filled
+  water_body:
+    layer: FMZKGEWOGD
+    classes: ["Natürliches Gewässer", "Sonstige Gewässerfläche"]
+    kind: area
+  sport_field:
+    layer: FMZKGRUEN2OGD
+    classes: ["Sportfeld"]
+    kind: object
+  tram_track:
+    layer: FMZKVERKEHR1OGD
+    classes: ["Gleiskörper Wiener Linien"]
+    kind: area
+  railway:
+    layer: FMZKVERKEHR1OGD
+    classes: ["Gleiskörper Bahn"]
+    kind: area
+  parking:
+    layer: FMZKVERKEHR1OGD
+    classes: ["Ruhender Verkehr"]
+    kind: object
+
+areas:
+  pilot:  # inner districts 1-9 (= region vienna_pilot_inner, the Phase B pilot set)
+    bbox: {min_lat: 48.185, max_lat: 48.230, min_lon: 16.335, max_lon: 16.405}
+  donaustadt:  # north-east: Kagran, Alte Donau, Hirschstetten
+    bbox: {min_lat: 48.215, max_lat: 48.245, min_lon: 16.430, max_lon: 16.475}
+  favoriten:  # south: Wienerberg, Laaer Berg, Südbahn
+    bbox: {min_lat: 48.145, max_lat: 48.175, min_lon: 16.340, max_lon: 16.385}
+  penzing:  # west: Hütteldorf, Wien river, Westbahn
+    bbox: {min_lat: 48.190, max_lat: 48.220, min_lon: 16.260, max_lon: 16.305}

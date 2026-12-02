@@ -1,0 +1,13 @@
+# vienna_pilot_inner at z19 (~0.20 m/px instead of ~0.40 m/px at z18), same lb2024 layer.
+# lb2024 is not listed in the capabilities document but serves z19-z21. Probe (center tile vs.
+# its upsampled z18 parent): z19 clearly adds real detail, z20 some, z21 hardly any.
+# 4x the tiles (and feature blocks) of z18 for the same area; the app's view limit of 640 patches
+# per side then covers ~2 km instead of ~4 km.
+name: vienna_pilot_inner_z19
+bbox: {min_lat: 48.185, max_lat: 48.230, min_lon: 16.335, max_lon: 16.405}
+zoom: 19
+source:
+  kind: wmts
+  url_template: "https://mapsneu.wien.gv.at/wmts/lb2024/farbe/google3857/{z}/{y}/{x}.jpeg"
+  layer: lb2024
+attribution: "Datenquelle: Stadt Wien – data.wien.gv.at (CC BY 4.0)"

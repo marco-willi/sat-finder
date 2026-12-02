@@ -1,0 +1,6 @@
+id: center1024_fp16
+description: Diagnostic reference, not a compressor. Full-rank PCA (1024 -> 1024) is a pure rotation after mean-centring, so cosine here equals cosine of the centred raw features; separates the effect of centring from the loss of dimensionality reduction.
+stages:
+  - l2norm
+  - {pca: {dim: 1024}}
+  - fp16

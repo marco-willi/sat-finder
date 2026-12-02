@@ -1,0 +1,6 @@
+id: pca128_int8
+description: PCA 1024 -> 128, then INT8 per dimension. 16x smaller than fp16.
+stages:
+  - l2norm
+  - {pca: {dim: 128}}
+  - {int8: {granularity: dim}}

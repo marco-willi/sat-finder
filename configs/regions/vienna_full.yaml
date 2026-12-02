@@ -1,0 +1,10 @@
+# All of Vienna: v1 bounding box (covers ~1.9x the city area). Extraction is later restricted
+# to blocks intersecting the city boundary (Step 0.3 / 0.4).
+name: vienna_full
+bbox: {min_lat: 48.10, max_lat: 48.33, min_lon: 16.17, max_lon: 16.58}
+zoom: 18
+source:
+  kind: wmts
+  url_template: "https://mapsneu.wien.gv.at/wmts/lb2024/farbe/google3857/{z}/{y}/{x}.jpeg"
+  layer: lb2024
+attribution: "Datenquelle: Stadt Wien – data.wien.gv.at (CC BY 4.0)"

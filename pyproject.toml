@@ -1,34 +1,119 @@
-[build-system]
-requires = ["setuptools", "wheel"]
-build-backend = "setuptools.build_meta"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
 [project]
-name = "sat-finder"
+name = "satfinder"
 version = "0.0.1"
-description = "Find structures in satellite imagery using DINOv3 embeddings"
+description = "Find structures in satellite imagery using DINOv3 embeddings and interactive similarity search"
 authors = [{ name = "Marco Willi", email = "mwilli-dev@proton.me" }]
-
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
 dependencies = [
-    # Core
-    "numpy<2",  # Pin for PyTorch compatibility
-    "pyyaml",
-
-    # Deep Learning
-    "torch",
-    "torchvision",
-    "timm",
-
-    # Image processing
-    "pillow>=10.0.0",
-
-    # Gradio HF App
-    "gradio>=4.0.0",
-    "fastapi>=0.100",
-    "uvicorn>=0.23",
+  # Online runtime (what the demo Space installs): numpy search + FastAPI + config.
+  # Everything offline/heavy (torch, timm, opencv, jupyter, ...) is in the `offline` group below.
+  "pydantic",
+  "pyyaml",
+  "requests",
+  "numpy",
+  "scipy",  # sparse connected components for candidate proposals
+  "Pillow",
+  "fastapi",
+  "uvicorn",
 ]
 
-[project.optional-dependencies]
-dev = ["pytest", "ruff", "pre-commit", "python-dotenv", "pyprojroot", "jupyter", "ipykernel"]
+[dependency-groups]
+dev = ["pytest", "mypy", "pre-commit", "rich", "ruff"]
+# What the demo image installs on top of the base dependencies (Dockerfile: --group app).
+app = ["huggingface-hub"]
+# Offline / research stack: feature extraction, benchmarks, notebooks, legacy v1 app.
+offline = [
+  "pandas",
+  "matplotlib",
+  "seaborn",
+  "opencv-python-headless",
+  "torchshow",
+  "pyvips[binary]",  # bundles libvips (no system install needed)
+  "timm",  # DINOv3 backbones (incl. the satellite-finetuned `.sat493m` weights)
+  "huggingface-hub",
+  "torchmetrics",
+  "scikit-learn",
+  "wandb",
+  "hydra-core",
+  "hydra-colorlog",
+  "gradio",  # v1 legacy UI; the v2 gallery UI (Phase 1.6) will move to the online runtime
+  "jupyter",
+  "ipykernel",
+  "ipywidgets",
+  "tqdm",
+  "python-dotenv",
+  "pyrootutils",
+]
+# torch backend selectors as uv dependency GROUPS (not extras) so one can be the DEFAULT.
+# `cpu` -> CPU wheels; `gpu` -> cu128 wheels (needs a CUDA-capable host + NVIDIA Container Toolkit).
+cpu = ["torch", "torchvision", "torchaudio"]
+gpu = ["torch", "torchvision", "torchaudio"]
+
+# gpu is the DEFAULT group (this project extracts embeddings on a GPU; the cu128 wheels also run on
+# CPU-only hosts, and the demo image does not install torch at all). For CPU wheels instead:
+#   uv sync --no-default-groups --group dev --group offline --group cpu
+[tool.uv]
+default-groups = ["dev", "offline", "gpu"]
+conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
+
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cpu", group = "cpu" },
+  { index = "pytorch-cu128", group = "gpu" },
+]
+torchvision = [
+  { index = "pytorch-cpu", group = "cpu" },
+  { index = "pytorch-cu128", group = "gpu" },
+]
+torchaudio = [
+  { index = "pytorch-cpu", group = "cpu" },
+  { index = "pytorch-cu128", group = "gpu" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/satfinder"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]  # script tests import the CLI modules directly
+addopts = "-q"
+markers = [
+  "network: needs internet access (WMTS); deselect with -m 'not network'",
+  "gpu: needs a CUDA GPU",
+  "slow: slow test",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["src", "tests"]
+extend-exclude = ["src/satfinder/v1", "scripts/v1"]  # legacy v1 code, kept as-is
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]  # the formatter wraps code; long comments/docstrings are fine
+
+[tool.mypy]
+python_version = "3.14"
+ignore_missing_imports = true
+check_untyped_defs = true
+
+[tool.ruff.lint.per-file-ignores]
+"app.py" = ["E402"]  # BLAS thread env vars must be set before numpy is imported
+"scripts/serve.py" = ["E402"]
