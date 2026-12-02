@@ -20,13 +20,15 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: check-json
-        exclude: ^(\.devcontainer/devcontainer\.json|\.vscode/extensions\.json)$  # Uses JSONC (JSON with comments)
+        exclude: devcontainer\.json$
       - id: check-toml
       - id: check-added-large-files
         args: [--maxkb=1000]
       - id: check-merge-conflict
       - id: mixed-line-ending
       - id: detect-private-key
+      - id: mixed-line-ending
+        args: [--fix=auto]
 
   # Python-specific checks
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -52,6 +54,6 @@ repos:
     rev: 1.9.1
     hooks:
       - id: nbqa-ruff
-        args: [--fix]
+        args: [--fix, "--ignore=E402"]
       - id: nbqa-ruff
         args: [--select=I, --fix]  # import sorting

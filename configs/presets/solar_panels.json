@@ -1,0 +1,746 @@
+{
+ "format": "satfinder-session",
+ "version": 1,
+ "session": {
+  "id": "7de9a0ef1ca7",
+  "name": "Solar Panels",
+  "schema_id": "original_large_patch16_dinov3_z18_w512c256_pca256_int8_1b37b786",
+  "zoom": 18,
+  "created_at": "2026-11-06T21:20:41+00:00",
+  "updated_at": "2026-12-02T07:23:31+00:00",
+  "params": {
+   "min_score": 0.6,
+   "neg_weight": 0.5,
+   "max_candidates": 100,
+   "min_distance_px": 48.0,
+   "iou_thr": 0.3,
+   "expand_patches": 1,
+   "min_area": 1,
+   "max_area": 2000,
+   "rank_by": "max",
+   "retriever": "auto",
+   "min_prob": 0.5,
+   "selection": "top",
+   "lr_lam": 0.0001,
+   "lr_background": 4000,
+   "lr_neg_share": 0.5
+  },
+  "annotations": [
+   {
+    "id": "9a9c27563e85",
+    "box": [
+     36595274.87577083,
+     23271009.44299334,
+     36595274.87577083,
+     23271009.44299334
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:40+00:00"
+   },
+   {
+    "id": "5f80b0f77926",
+    "box": [
+     36595303.675770834,
+     23271011.088710416,
+     36595303.675770834,
+     23271011.088710416
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:40+00:00"
+   },
+   {
+    "id": "5945f2dea956",
+    "box": [
+     36595275.97292485,
+     23270985.30585606,
+     36595275.97292485,
+     23270985.30585606
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:41+00:00"
+   },
+   {
+    "id": "6ccad01aa28e",
+    "box": [
+     36595241.96148512,
+     23271008.89441633,
+     36595241.96148512,
+     23271008.89441633
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:42+00:00"
+   },
+   {
+    "id": "8385594eb4e8",
+    "box": [
+     36595238.94432552,
+     23270958.151559185,
+     36595238.94432552,
+     23270958.151559185
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:43+00:00"
+   },
+   {
+    "id": "24cd4209b85a",
+    "box": [
+     36595232.361485116,
+     23270968.300136197,
+     36595232.361485116,
+     23270968.300136197
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:44+00:00"
+   },
+   {
+    "id": "4794ef63b816",
+    "box": [
+     36595190.39574851,
+     23271145.488696463,
+     36595190.39574851,
+     23271145.488696463
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:45+00:00"
+   },
+   {
+    "id": "277414a59d7c",
+    "box": [
+     36595195.33291369,
+     23271134.24299334,
+     36595195.33291369,
+     23271134.24299334
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:46+00:00"
+   },
+   {
+    "id": "95454b759d28",
+    "box": [
+     36595213.71003422,
+     23271048.117281843,
+     36595213.71003422,
+     23271048.117281843
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:49+00:00"
+   },
+   {
+    "id": "c4dc991f4853",
+    "box": [
+     36595205.75576525,
+     23271062.928707626,
+     36595205.75576525,
+     23271062.928707626
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:50+00:00"
+   },
+   {
+    "id": "ec1fdfe1c251",
+    "box": [
+     36595214.80718824,
+     23271087.0658449,
+     36595214.80718824,
+     23271087.0658449
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:50+00:00"
+   },
+   {
+    "id": "b8c8ecd7315a",
+    "box": [
+     36595394.738605656,
+     23271012.460138988,
+     36595394.738605656,
+     23271012.460138988
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:51+00:00"
+   },
+   {
+    "id": "3cc2e37a02eb",
+    "box": [
+     36595390.62431994,
+     23271123.54583932,
+     36595390.62431994,
+     23271123.54583932
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:52+00:00"
+   },
+   {
+    "id": "6f3bc89c815c",
+    "box": [
+     36595403.515726194,
+     23271162.76869088,
+     36595403.515726194,
+     23271162.76869088
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:53+00:00"
+   },
+   {
+    "id": "f6557ef6d424",
+    "box": [
+     36595402.69284673,
+     23271219.54583932,
+     36595402.69284673,
+     23271219.54583932
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:54+00:00"
+   },
+   {
+    "id": "389be73dfe50",
+    "box": [
+     36595091.10428646,
+     23271258.768690884,
+     36595091.10428646,
+     23271258.768690884
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:58+00:00"
+   },
+   {
+    "id": "be4978d62af8",
+    "box": [
+     36595090.00713244,
+     23271273.85440517,
+     36595090.00713244,
+     23271273.85440517
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:20:58+00:00"
+   },
+   {
+    "id": "e36310da82d2",
+    "box": [
+     36596213.75568156,
+     23271107.63728742,
+     36596213.75568156,
+     23271107.63728742
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:05+00:00"
+   },
+   {
+    "id": "afc2b6e8d9b7",
+    "box": [
+     36596203.881407,
+     23271132.59727626,
+     36596203.881407,
+     23271132.59727626
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:06+00:00"
+   },
+   {
+    "id": "3bcca4978486",
+    "box": [
+     36596186.32711013,
+     23271202.5401334,
+     36596186.32711013,
+     23271202.5401334
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:06+00:00"
+   },
+   {
+    "id": "1fda04a06227",
+    "box": [
+     36596345.41282441,
+     23271202.81443586,
+     36596345.41282441,
+     23271202.81443586
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:07+00:00"
+   },
+   {
+    "id": "5978a52e6661",
+    "box": [
+     36596347.05852754,
+     23271073.900136195,
+     36596347.05852754,
+     23271073.900136195
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:08+00:00"
+   },
+   {
+    "id": "d64f0472bd83",
+    "box": [
+     36596212.93285789,
+     23271005.87728463,
+     36596212.93285789,
+     23271005.87728463
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:08+00:00"
+   },
+   {
+    "id": "634ea255f6a7",
+    "box": [
+     36595797.63666648,
+     23269329.17893949,
+     36595797.63666648,
+     23269329.17893949
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:31+00:00"
+   },
+   {
+    "id": "d6ede5a1e8d0",
+    "box": [
+     36595797.40808109,
+     23269346.321796637,
+     36595797.40808109,
+     23269346.321796637
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:31+00:00"
+   },
+   {
+    "id": "a83e23af0d9e",
+    "box": [
+     36595278.001610786,
+     23268993.404213823,
+     36595278.001610786,
+     23268993.404213823
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:46+00:00"
+   },
+   {
+    "id": "0b839e0e72dc",
+    "box": [
+     36595234.57303936,
+     23268984.94707794,
+     36595234.57303936,
+     23268984.94707794
+    ],
+    "label": "neg",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:21:47+00:00"
+   },
+   {
+    "id": "9b115594d1f7",
+    "box": [
+     36592936.04571707,
+     23261831.63428432,
+     36592936.04571707,
+     23261831.63428432
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:17+00:00"
+   },
+   {
+    "id": "925fa19c41d4",
+    "box": [
+     36592942.902859926,
+     23261837.394287113,
+     36592942.902859926,
+     23261837.394287113
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:17+00:00"
+   },
+   {
+    "id": "ce8302b6da47",
+    "box": [
+     36592946.742857136,
+     23261828.89142718,
+     36592946.742857136,
+     23261828.89142718
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:18+00:00"
+   },
+   {
+    "id": "0ea5e6344b6a",
+    "box": [
+     36592908.89143415,
+     23262085.07427456,
+     36592908.89143415,
+     23262085.07427456
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:19+00:00"
+   },
+   {
+    "id": "861471a41121",
+    "box": [
+     36592906.148577005,
+     23262190.400000006,
+     36592906.148577005,
+     23262190.400000006
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:20+00:00"
+   },
+   {
+    "id": "8ce6c95c2828",
+    "box": [
+     36593330.19430803,
+     23261984.137137283,
+     36593330.19430803,
+     23261984.137137283
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:21+00:00"
+   },
+   {
+    "id": "d56443e5dd5c",
+    "box": [
+     36593317.30284598,
+     23261970.14856306,
+     36593317.30284598,
+     23261970.14856306
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:22+00:00"
+   },
+   {
+    "id": "6ca0840de326",
+    "box": [
+     36593315.3828683,
+     23261989.89712612,
+     36593315.3828683,
+     23261989.89712612
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:22+00:00"
+   },
+   {
+    "id": "88168c21f223",
+    "box": [
+     36593317.85145088,
+     23262008.000000004,
+     36593317.85145088,
+     23262008.000000004
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:22+00:00"
+   },
+   {
+    "id": "219259798d82",
+    "box": [
+     36593296.182868294,
+     23262008.82285157,
+     36593296.182868294,
+     23262008.82285157
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:23+00:00"
+   },
+   {
+    "id": "89511c7716cd",
+    "box": [
+     36593268.48002231,
+     23262003.611411836,
+     36593268.48002231,
+     23262003.611411836
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:23+00:00"
+   },
+   {
+    "id": "a259c96d0a94",
+    "box": [
+     36593243.79430803,
+     23262003.88571429,
+     36593243.79430803,
+     23262003.88571429
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:23+00:00"
+   },
+   {
+    "id": "644d45cc457c",
+    "box": [
+     36593267.65714284,
+     23262018.14854911,
+     36593267.65714284,
+     23262018.14854911
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:24+00:00"
+   },
+   {
+    "id": "08b42c140e5f",
+    "box": [
+     36593198.53710936,
+     23261955.885686386,
+     36593198.53710936,
+     23261955.885686386
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:25+00:00"
+   },
+   {
+    "id": "aaf2742fd441",
+    "box": [
+     36593190.30853793,
+     23261927.634249445,
+     36593190.30853793,
+     23261927.634249445
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:25+00:00"
+   },
+   {
+    "id": "4066566c7aba",
+    "box": [
+     36593192.77712052,
+     23261850.01139788,
+     36593192.77712052,
+     23261850.01139788
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:26+00:00"
+   },
+   {
+    "id": "fd5bec4e7f77",
+    "box": [
+     36592952.77095427,
+     23261454.712958194,
+     36592952.77095427,
+     23261454.712958194
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:33+00:00"
+   },
+   {
+    "id": "6db386c735ce",
+    "box": [
+     36592918.80342749,
+     23261460.637529623,
+     36592918.80342749,
+     23261460.637529623
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:33+00:00"
+   },
+   {
+    "id": "2facdf6f2b9a",
+    "box": [
+     36576769.87427455,
+     23268907.611439735,
+     36576769.87427455,
+     23268907.611439735
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:40+00:00"
+   },
+   {
+    "id": "61af962946c9",
+    "box": [
+     36576761.37142857,
+     23268903.497140072,
+     36576761.37142857,
+     23268903.497140072
+    ],
+    "label": "pos",
+    "source": "seed",
+    "candidate_id": null,
+    "score": null,
+    "patches": null,
+    "created_at": "2026-12-02T07:22:41+00:00"
+   }
+  ],
+  "iterations": []
+ },
+ "showcase": {
+  "box": [
+   36592640.0,
+   23261440.0,
+   36593600.0,
+   23262080.0
+  ],
+  "caption": "Try it: find solar panels"
+ }
+}

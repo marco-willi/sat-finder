@@ -1,291 +1,245 @@
----
-title: Satellite Structure Finder
-emoji: 🛰️
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 7860
----
-<!-- The above YAML frontmatter is for Hugging Face Spaces configuration -->
-
 # Satellite Structure Finder 🛰️
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
-[![Gradio](https://img.shields.io/badge/Gradio-4.0+-orange.svg)](https://gradio.app/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688.svg)](https://fastapi.tiangolo.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Hugging Face Spaces](https://img.shields.io/badge/🤗%20Hugging%20Face-Spaces-blue)](https://huggingface.co/spaces/marco-willi/sat-finder)
 
-**🚀 [Try the Live Demo on Hugging Face Spaces](https://huggingface.co/spaces/marco-willi/sat-finder)**
+**🚀 [Try the live demo on Hugging Face Spaces](https://huggingface.co/spaces/marco-willi/sat-finder)**
+(desktop browser; it may take a minute to wake up)
 
-Interactive structure detection in satellite imagery using **DINOv3** vision transformers and similarity search. Click on example structures you want to find, and the system will highlight similar regions across the entire map using similarities between DINOv3 embeddings.
+Click a spot on an aerial image of **all of Vienna** and find every place that looks like it. A
+satellite-adapted **DINOv3** vision transformer turns the city into 10.4 million patch embeddings
+once, offline. The app then searches all of them on two CPU cores in about a second, and learns a
+small classifier from your Like / Not clicks.
 
-![Application Interface](docs/app_ui.jpg)
+![Application interface](docs/img/ui_screenshot.jpg)
 
 ## Features
 
-- 🎯 **Point-and-click similarity search**: Mark positive/negative examples directly on the map
-- 🗺️ **Multi-city support**: Vienna and Graz satellite imagery included
-- 🔍 **Deep zoom viewer**: Explore high-resolution satellite imagery with OpenSeadragon
-- 🧠 **DINOv3 vision transformer**: State-of-the-art self-supervised feature extraction
-- ⚡ **Pre-computed embeddings**: Instant search results (no runtime extraction delay)
-- 📊 **Interactive heatmap overlay**: Visualize similarity scores across the map
-- 🎨 **DINO grid overlay**: See the 16×16 pixel patch boundaries used by the model
-- 📷 **Download functionality**: Export your current view with overlays
+- 🎯 **Point-and-click search**: click what you want (Like) and what you don't (Not), directly on the map
+- 🗺️ **The whole city**: 415 km² of Vienna at 0.4 m per pixel, not just a single cut-out
+- 🧠 **Trained finder**: after 2 Like + 2 Not clicks, a logistic classifier replaces plain similarity
+- ⚡ **Fast on a CPU**: compressed embeddings (2.8 GB instead of 21 GB) and an exact pruned scan, about 1 s per search
+- 📊 **Heat map and results gallery**: see where matches are, then label the top results in batches
+- 🎨 **Patch grid overlay**: shows the 16×16 pixel patches the model sees
+- ✨ **Try-it presets**: sports fields and solar panels, one click to a working example
+- 💾 **Your classes stay with you**: saved in the browser, exportable as JSON
 
 ## Demo
 
-### Finding Cars in Vienna
+### Finding garden pools
+
 <table>
 <tr>
-<td><img src="docs/vienna_select_cars.png" alt="Select cars" /></td>
-<td><img src="docs/vienna_dino_grid.png" alt="DINO grid" /></td>
-<td><img src="docs/vienna_find_cars.png" alt="Find similar cars" /></td>
+<td width="25%"><img src="docs/img/ui_pools_grid.jpg" alt="Patch grid over a garden-plot area" /></td>
+<td width="25%"><img src="docs/img/ui_pool_click.jpg" alt="Pools clicked as Like, surroundings as Not" /></td>
+<td width="25%"><img src="docs/img/ui_pool_find1.jpg" alt="Heat map: pools light up red" /></td>
+<td width="25%"><img src="docs/img/ui_pool_find2.jpg" alt="Another garden-plot area with pools" /></td>
 </tr>
 <tr>
-<td align="center"><b>1. Select Examples</b><br/>Click on cars you want to find</td>
-<td align="center"><b>2. View DINO Grid</b><br/>See the 16×16px patches</td>
-<td align="center"><b>3. Find Similar</b><br/>Heatmap highlights matches</td>
+<td align="center"><b>1. Zoom in</b><br/>The grid shows the 16×16 px patches</td>
+<td align="center"><b>2. Select examples</b><br/>Green = Like, red = Not</td>
+<td align="center"><b>3. Find similar</b><br/>The heat map highlights matches</td>
+<td align="center"><b>4. Look around</b><br/>Another area of the city</td>
 </tr>
 </table>
 
-### Finding Pools in Graz
+### Finding cars
+
 <table>
 <tr>
-<td width="50%"><img src="docs/graz_select_pools.png" alt="Select pools" /></td>
-<td width="50%"><img src="docs/graz_find_pools.png" alt="Find pools" /></td>
+<td width="50%"><img src="docs/img/ui_select_cars.jpg" alt="Cars clicked as Like, road as Not" /></td>
+<td width="50%"><img src="docs/img/ui_find_cars.jpg" alt="Heat map: parked cars along the streets" /></td>
 </tr>
 <tr>
-<td align="center"><b>1. Select Examples</b><br/>Click on swimming pools</td>
-<td align="center"><b>2. Find Similar</b><br/>Algorithm finds all pools</td>
+<td align="center"><b>1. Select examples</b><br/>A few parked cars as Like, the road next to them as Not</td>
+<td align="center"><b>2. Find similar</b><br/>Parked cars light up along the streets</td>
 </tr>
 </table>
+
+
 
 ## How It Works
 
 ### Architecture
 
-```
-Satellite Image → DINOv3 Backbone → Dense Embeddings → Similarity Search → Heatmap Overlay
-                   (frozen)          (16×16 patches)     (cosine sim)      (Gradio UI)
+```mermaid
+flowchart TB
+    WMTS[("Vienna Orthofoto 2024<br/>WMTS, zoom 18")]
+
+    subgraph offline["Offline · GPU, once"]
+        M["DINOv3-SAT ViT-L/16<br/>frozen, 512 px windows"]
+        E["1024-d per 16×16 px patch"]
+        C["PCA 256 + int8"]
+        M --> E --> C
+    end
+
+    HF[("HF Dataset<br/>2.8 GB store")]
+
+    subgraph online["Online · HF Space, 2 vCPU, no GPU"]
+        S["Store in memory<br/>10.4 M patches"]
+        SC["Score<br/>quick match / trained finder"]
+        G["Merge into objects<br/>top 100 + heat tiles"]
+        S --> SC --> G
+    end
+
+    V["Browser<br/>OpenSeadragon viewer"]
+
+    WMTS --> M
+    C --> HF --> S
+    V -- "Like / Not" --> SC
+    G -- "results" --> V
+    WMTS -. "basemap" .-> V
 ```
 
 ### Algorithm
 
-1. **Pre-computation**: Satellite images are divided into 16×16 pixel patches and encoded using DINOv3 to produce a dense grid of 384-dimensional embeddings
-2. **User interaction**: User clicks on structures they want to find (positive examples) and structures to avoid (negative examples)
-3. **Query construction**: Selected patch embeddings are averaged to create a query vector (negative examples are subtracted with 0.5 weight)
-4. **Similarity search**: Cosine similarity is computed between the query and all patch embeddings
-5. **Visualization**: Similarity scores are displayed as a red heatmap overlay on the map
+1. **Pre-computation**: the city is cut into 512 px windows; DINOv3 produces one 1024-dimensional
+   embedding for every 16×16 pixel patch. PCA to 256 dimensions plus int8 quantisation shrinks the
+   store 8× so it fits a free CPU host.
+2. **User interaction**: you click structures you want (Like) and structures to avoid (Not), or draw
+   a box with Alt-drag.
+3. **Scoring**, one of two methods:
+   - **Quick match** (from one click): cosine similarity to the mean Like embedding, minus 0.5 × the
+     mean Not embedding (as in v1).
+   - **Trained finder** (from 2 Like + 2 Not): logistic regression on your examples plus 4,000
+     random background patches. It is far more precise: on water, average precision 0.81 instead
+     of 0.21 with 20 examples.
+4. **Search**: all 10.4 million patches are scored. The quick match skips most of them after the
+   first 64 dimensions, using a bound that never changes the result.
+5. **Results**: neighbouring high-scoring patches are merged into objects, duplicates removed, and
+   the best 100 shown as a heat map and a gallery you can label in batches.
 
-### DINOv3: Self-Supervised Vision Transformer
+### DINOv3: self-supervised vision transformer
 
-This project uses [**DINOv3**](https://arxiv.org/abs/2304.07193) (Caron et al., 2023), a state-of-the-art self-supervised vision transformer from Meta AI Research. Specifically, we use the **satellite-adapted variant** `vit_large_patch16_dinov3.sat493m` which was fine-tuned on 493 million satellite/aerial images.
+The features come from [**DINOv3**](https://arxiv.org/abs/2508.10104) (Siméoni et al., 2025) by Meta
+AI, in its satellite-adapted variant
+[`vit_large_patch16_dinov3.sat493m`](https://huggingface.co/timm/vit_large_patch16_dinov3.sat493m),
+pre-trained on 493 million satellite images. The model stays frozen; nothing is fine-tuned.
 
-**Key advantages for satellite imagery:**
-- **Self-supervised learning**: Trained without labels, learns general visual features
-- **Dense features**: Produces embeddings for every 16×16 pixel patch (not just image-level)
-- **Satellite adaptation**: Fine-tuned on aerial/satellite imagery for domain-specific features
-- **Strong performance**: Excellent at capturing structural patterns (buildings, roads, pools, etc.)
+- Architecture: Vision Transformer, ViT-L/16 (~300 M parameters)
+- Patch size: 16×16 pixels (6.4 m at zoom 18)
+- Embedding dimension: 1024 (256 after PCA)
 
-**Model details:**
-- Architecture: Vision Transformer (ViT-L/16)
-- Input resolution: 224×224 pixels
-- Patch size: 16×16 pixels
-- Embedding dimension: 1024 → 384 (after projection)
-- Parameters: ~304M (backbone)
+## Results
 
-## Data Sources
+Measured on Vienna's 2024 imagery, with land-cover polygons from the city's open data (FMZK) as
+ground truth. Details in [docs/compression_benchmark.md](docs/compression_benchmark.md) and
+[docs/space.md](docs/space.md).
+
+| | |
+| --- | --- |
+| **Trained finder vs quick match** (water, 20 examples) | average precision 0.81 vs 0.21 |
+| **Compression** (PCA 256 + int8) | 21.3 GB → 2.79 GB, accuracy −2 % to −6 % |
+| **Sports-field preset** | 12 of its first 12 results are real sports fields |
+| **Search time** on the free Space (p95) | quick match 1.25 s, trained finder 1.6 s |
+| **Cold start** of the sleeping Space | first search after 10–18 s, all of Vienna after 46–98 s |
+
+What did not help: removing positional bias from the features, 4-bit quantisation (smaller but
+2–4× slower in numpy), and re-ranking with the uncompressed embeddings.
+
+## Data Source
 
 ### Vienna Orthofoto 2024
 - **Source**: Stadt Wien Open Government Data
 - **License**: CC BY 4.0
 - **Attribution**: "Datenquelle: Stadt Wien – data.wien.gv.at"
-- **Resolution**: ~15cm native, ~2.5m/pixel at our zoom level
-- **Coverage**: Central Vienna area (5888×7168 pixels)
+- **Layer**: WMTS `lb2024`, zoom 18 (~0.4 m per pixel)
+- **Coverage**: everything inside the city boundary, 30 × 24 km
 - **WMTS URL**: https://mapsneu.wien.gv.at/wmtsneu/1.0.0/WMTSCapabilities.xml
 
-### Graz Orthofoto 2024
-- **Source**: Stadt Graz Open Government Data
-- **License**: CC BY 4.0
-- **Attribution**: "Datenquelle: Stadt Graz – data.graz.gv.at"
-- **Resolution**: ~15cm native, ~2.5m/pixel at our zoom level
-- **Coverage**: Central Graz area (6656×6912 pixels)
-
-Both datasets are publicly available orthophotos (aerial photographs corrected for topographic relief and camera tilt).
+The city boundary and the FMZK land-cover polygons used for evaluation are also Stadt Wien open
+data (CC BY 4.0).
 
 ## Quick Start
 
 ### Installation
 
 ```bash
-# Clone repository
-git clone https://github.com/yourusername/sat-finder.git
+git clone https://github.com/marco-willi/sat-finder.git
 cd sat-finder
-
-# Install dependencies
-pip install -e ".[dev]"
-
-# Download satellite data and pre-compute embeddings
-make download-vienna-stitch    # Download Vienna orthofoto (~16MB)
-make download-graz-stitch      # Download Graz orthofoto (~18MB)
-make precompute-embeddings     # Generate DINOv3 embeddings (~627MB)
+uv sync
 ```
 
-### Run the App
+The easiest setup is the VS Code devcontainer (**Dev Containers: Reopen in Container**); it also
+installs OpenSeadragon and the pre-commit hooks.
+
+### Run the app
 
 ```bash
-# Start Gradio app (production mode)
-make app
-
-# Or use development mode with auto-reload
-make app-dev
+make docker                       # the Space image; downloads the 2.8 GB store, http://localhost:7860
+make serve SERVE_ARGS=--preload   # without Docker, needs the store in data/features/
 ```
 
-Open your browser to http://localhost:7860
+Then open http://localhost:7860.
 
 ### Usage
 
-1. **Select a city** from the dropdown (Vienna or Graz)
-2. Choose **point type**: Positive (+) or Negative (-)
-3. **Click on structures** in the map to mark examples
-   - Green markers = positive examples (what you want to find)
-   - Red markers = negative examples (what to avoid)
-4. Click **"Find Similar"** to compute similarity
-5. Similar areas will be highlighted in the **red heatmap**
-6. Toggle overlays:
-   - **Show Heatmap**: Display/hide similarity scores
-   - **Show DINO Grid**: Visualize 16×16 patch boundaries
-7. Adjust **Heatmap Opacity** for better visualization
-8. Use **"Download View"** to save current view as PNG
-9. Click **"Clear Points"** to reset and start over
+1. Click **Try it: find sports fields** for a ready-made example, or start your own class
+2. **Click on structures** in the map to mark examples
+   - Green = Like (what you want to find)
+   - Red = Not (what to avoid): use the Like / Not toggle or Shift+click
+   - Alt-drag draws a box instead of a point
+3. Click **Find similar**: the heat map and the results gallery update
+4. **Label results** in the gallery: select cards, then Like this / Not this / Unsure
+5. After 2 Like + 2 Not the **trained finder** takes over; every new label refines it
+6. **Export** your class as JSON, or **Import** one later
+
+Search method, result selection (top, uncertain, diverse) and a side-by-side comparison are under
+**Advanced**.
 
 ## Development
 
-### Project Structure
+### Project structure
 
 ```
 sat-finder/
-├── app.py                      # Main entry point (FastAPI + Gradio)
-├── src/satfinder/              # Source code
-│   ├── api.py                  # FastAPI application factory
-│   ├── config.py               # Configuration constants
-│   ├── similarity.py           # Similarity search engine
-│   ├── state.py                # Gradio state management
-│   └── ui/                     # Gradio UI components
-│       ├── controls.py         # Sidebar controls
-│       ├── layout.py           # Main Blocks layout
-│       └── viewer.py           # OpenSeadragon viewer
-├── static/                     # Static assets
-│   ├── viewer.html             # OpenSeadragon viewer iframe
-│   ├── js/                     # JavaScript libraries
-│   ├── tiles/                  # DeepZoom tiles (Vienna)
-│   └── tiles_graz/             # DeepZoom tiles (Graz)
-├── assets/                     # Pre-computed data
-│   ├── vienna_embeddings.npz   # Vienna DINOv3 features
-│   ├── graz_embeddings.npz     # Graz DINOv3 features
-│   ├── vienna.jpg              # Vienna source image
-│   └── graz.jpg                # Graz source image
-├── scripts/                    # Data preparation scripts
-│   ├── download_vienna_data.py
-│   ├── download_graz_data.py
-│   └── precompute_embeddings.py
-└── docs/                       # Documentation & figures
+├── app.py                 # Space entry point (FastAPI)
+├── src/satfinder/
+│   ├── imagery/           # WMTS tiles, regions, windows
+│   ├── features/          # DINOv3 extraction, compressed feature stores
+│   ├── retrieval/         # quick match, trained finder, fast scan
+│   ├── proposals/         # merging patches into objects, NMS
+│   ├── annotations/       # labels and classes
+│   └── app/               # API and search sessions
+├── static/v2/             # OpenSeadragon viewer
+├── configs/               # regions, codecs, deploy settings, presets
+├── scripts/               # build, benchmarks, Space tooling
+├── tests/
+└── docs/                  # measurements and designs
 ```
 
-### Key Commands
+### Key commands
 
 ```bash
-make help                  # Show all available commands
-make app                   # Start Gradio app (production)
-make app-dev               # Start Gradio app (dev mode with auto-reload)
-make tiles                 # Generate DeepZoom tiles from images
-make precompute-embeddings # Pre-compute DINOv3 embeddings
-make tests                 # Run tests
-make lint                  # Run linter
-make format                # Format code
+make help            # all commands
+make data-vienna     # download all Vienna tiles (~0.7 GB)
+make build-vienna    # DINOv3 extraction on the GPU, then the compressed store
+make eval-data       # FMZK evaluation sets
+make serve           # run the app locally
+make tests           # unit and API tests (no GPU)
+make e2e             # browser test against a running app
 ```
-
-### DevContainer
-
-The project includes a complete VS Code DevContainer setup with GPU support:
-
-```bash
-# All dependencies are automatically installed on container creation:
-# - Python packages (from pyproject.toml)
-# - OpenSeadragon JavaScript library
-# - Jupyter kernel setup
-# - Pre-commit hooks
-```
-
-See [`.devcontainer/post-create.sh`](.devcontainer/post-create.sh) for details.
-
-## Technical Details
-
-### DINOv3 Feature Extraction
-
-```python
-from satfinder.similarity import load_embeddings, compute_similarity
-
-# Load pre-computed embeddings (cached)
-embeddings = load_embeddings("vienna")  # Shape: (448, 368, 384)
-# 448×368 grid of 384-dimensional embeddings
-
-# Compute similarity between query points and all patches
-pos_points = [(100, 200), (150, 250)]  # (x, y) coordinates
-neg_points = [(300, 400)]
-
-heatmap = compute_similarity(
-    embeddings,
-    pos_points=pos_points,
-    neg_points=neg_points,
-    img_w=5888,
-    img_h=7168,
-    grid_w=368,
-    grid_h=448
-)
-```
-
-### Similarity Scoring
-
-The similarity score for each patch is computed as:
-
-```
-query = mean(positive_embeddings) - 0.5 × mean(negative_embeddings)
-similarity = cosine_similarity(query, patch_embedding)
-```
-
-Where cosine similarity is:
-```
-cos_sim(A, B) = (A · B) / (||A|| × ||B||)
-```
-
-Scores range from -1 (opposite) to +1 (identical). The heatmap visualizes scores above a threshold (typically 0.5).
-
-## Performance
-
-- **Embedding pre-computation**: ~5-10 minutes per city (one-time cost)
-- **Search latency**: <100ms for similarity computation (CPU)
-- **Memory usage**: ~2GB RAM (embeddings + model)
-- **Model size**: ~1.2GB (DINOv3 ViT-L/16)
 
 ## Limitations
 
-- Fixed patch size (16×16 pixels) may miss very small or very large structures
-- Performance depends on visual similarity (struggles with abstract patterns)
-- Pre-computed embeddings are city-specific (requires re-computation for new images)
-- Requires significant disk space for embeddings (~627MB per city)
+- **Desktop only**: labelling needs a mouse and a wide screen.
+- **Spring imagery**: the 2024 flight is from early spring, so most swimming pools are empty or
+  covered. A summer layer is planned.
+- **Fixed patch size**: 16×16 pixels (6.4 m) is too coarse for very small objects.
+- **One city**: new imagery needs a GPU run to compute its embeddings.
+- **Trained-finder search** takes 1.6 s on the free Space, slightly above the 1.5 s target.
 
 ## Citation
 
-If you use this project, please cite:
+If you use this project, please cite DINOv3:
 
 ```bibtex
 @misc{simeoni_dinov3_2025,
 	title = {{DINOv3}},
 	url = {http://arxiv.org/abs/2508.10104},
 	doi = {10.48550/arXiv.2508.10104},
-	urldate = {2025-09-25},
 	publisher = {arXiv},
 	author = {Siméoni, Oriane and Vo, Huy V. and Seitzer, Maximilian and Baldassarre, Federico and Oquab, Maxime and Jose, Cijo and Khalidov, Vasil and Szafraniec, Marc and Yi, Seungeun and Ramamonjisoa, Michaël and Massa, Francisco and Haziza, Daniel and Wehrstedt, Luca and Wang, Jianyuan and Darcet, Timothée and Moutakanni, Théo and Sentana, Leonel and Roberts, Claire and Vedaldi, Andrea and Tolan, Jamie and Brandt, John and Couprie, Camille and Mairal, Julien and Jégou, Hervé and Labatut, Patrick and Bojanowski, Piotr},
 	month = aug,
@@ -293,25 +247,19 @@ If you use this project, please cite:
 }
 ```
 
-
-
-For the satellite-adapted DINOv3 variant, see: https://huggingface.co/timm/vit_large_patch16_dinov3.sat493m
-
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License, see [LICENSE](LICENSE).
 
-Data sources (Vienna and Graz orthophotos) are licensed under CC BY 4.0 by their respective cities.
+The imagery is licensed CC BY 4.0 by Stadt Wien. The DINOv3 weights are used under the
+[DINOv3 License](https://ai.meta.com/resources/models-and-libraries/dinov3-license/).
 
 ## Acknowledgments
 
-- **DINOv2/DINOv3**: Meta AI Research (Simeoni et al., 2025)
-- **Satellite DINOv3**: timm library and Ross Wightman
+- **DINOv3**: Meta AI Research (Siméoni et al., 2025)
+- **Satellite DINOv3 in timm**: Ross Wightman
 - **Vienna Orthofoto**: Stadt Wien Open Government Data
-- **Graz Orthofoto**: Stadt Graz Open Government Data
-- **OpenSeadragon**: Deep zoom viewer for high-resolution imagery
-- **Gradio**: Interactive web interface framework
+- **OpenSeadragon**: deep zoom viewer (BSD-3-Clause)
 
-## Contact
-
-For questions or issues, please open an issue on GitHub.
+This is the second version. The first one searched a single stitched image of central Vienna and
+Graz with a Gradio interface.

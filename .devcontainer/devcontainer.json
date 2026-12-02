@@ -1,9 +1,33 @@
 {
-  "name": "Sat-Finder",
+  "name": "satfinder",
+  // Built from .devcontainer/Dockerfile (Debian bookworm + Python 3.14 + uv)
   "build": {
     "dockerfile": "Dockerfile",
-    "context": ".."
+    "context": "."
   },
+  // Dev container features
+  "features": {
+    "ghcr.io/devcontainers/features/git:1": {
+      "version": "latest",
+      "ppa": true
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {
+      "version": "latest"
+    },
+    // Node.js LTS + npm (installed via nvm, available on PATH for the vscode user)
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts"
+    }
+  },
+  // Request GPU passthrough (--gpus=all) when the host has one; degrades gracefully
+  // to CPU-only otherwise. Requires NVIDIA Container Toolkit on the host for GPU use.
+  "hostRequirements": {
+    "gpu": "optional"
+  },
+  // Larger /dev/shm for PyTorch DataLoader workers (Docker's 64MB default is too small)
+  "runArgs": [
+    "--shm-size=8g"
+  ],
   // Workspace configuration
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
   "workspaceFolder": "/workspace",
@@ -11,8 +35,8 @@
   "customizations": {
     "vscode": {
       "settings": {
-        // Python settings
-        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        // Python settings — points to the uv venv inside the repo
+        "python.defaultInterpreterPath": "/workspace/.venv/bin/python",
         "python.terminal.activateEnvironment": true,
         "python.terminal.activateEnvInCurrentTerminal": true,
         // Jupyter settings
@@ -23,8 +47,17 @@
         "editor.codeActionsOnSave": {
           "source.organizeImports": "explicit"
         },
+        // Dotfiles (cloned into the container and installed on creation)
+        "dotfiles.repository": "https://github.com/marco-willi/dotfiles",
+        "dotfiles.targetPath": "~/dotfiles",
+        "dotfiles.installCommand": "install.sh",
         // Terminal settings
-        "terminal.integrated.defaultProfile.linux": "bash"
+        "terminal.integrated.defaultProfile.linux": "zsh",
+        "terminal.integrated.profiles.linux": {
+          "zsh": {
+            "path": "/usr/bin/zsh"
+          }
+        }
       },
       "extensions": [
         "ms-python.python",
@@ -33,7 +66,8 @@
         "charliermarsh.ruff",
         "ms-vscode.makefile-tools",
         "tamasfe.even-better-toml",
-        "anthropic.claude-code"
+        "anthropic.claude-code",
+        "ms-python.mypy-type-checker"
       ]
     }
   },
@@ -41,7 +75,11 @@
   "remoteEnv": {
     "HF_HOME": "/workspace/data/HF_CACHE",
     "WANDB_DIR": "/workspace/logs",
-    "SSH_AUTH_SOCK": "/ssh-agent"
+    // Human-readable pi state lives in the repo (bind-mounted, survives rebuilds,
+    // inspectable); binaries/secrets stay in $HOME/.pi/agent. See PI_MEMORY_DIR
+    // (pi-memory: joins HOME + .pi/agent/memory, so it must be set explicitly).
+    "PI_MEMORY_DIR": "/workspace/.pi/memory",
+    "PI_CODING_AGENT_SESSION_DIR": "/workspace/.pi/sessions"
   },
   // Lifecycle scripts
   "postCreateCommand": "bash .devcontainer/post-create.sh",
@@ -49,30 +87,21 @@
   // Forward ports
   "forwardPorts": [
     7860,
-    8887,
-    6007
+    8888,
+    6006
   ],
   "portsAttributes": {
     "7860": {
       "label": "Gradio",
       "onAutoForward": "notify"
     },
-    "8887": {
+    "8888": {
       "label": "JupyterLab",
       "onAutoForward": "notify"
     },
-    "6007": {
+    "6006": {
       "label": "TensorBoard",
       "onAutoForward": "ignore"
     }
-  },
-  // GPU support - requires NVIDIA Container Toolkit
-  "runArgs": [
-    "--gpus=all",
-    "--shm-size=12g"
-  ],
-  // Persistent SSH keys in named volume (survives rebuilds)
-  "mounts": [
-    "source=devcontainer-ssh,target=/root/.ssh,type=volume"
-  ]
+  }
 }

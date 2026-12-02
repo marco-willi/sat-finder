@@ -1,0 +1,857 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>satfinder — find things in aerial images of Vienna</title>
+<style>
+  :root { --pos: #2c2; --neg: #d33; --unc: #e90; --cand: #3cf; --sel: #ff0; }
+  html, body { margin: 0; height: 100%; font: 13px system-ui, sans-serif; background: #111; color: #eee; }
+  #app { display: flex; height: 100%; }
+  #viewer { flex: 1; position: relative; min-width: 0; }
+  #panel { width: 420px; background: #1b1b1b; border-left: 1px solid #333; display: flex; flex-direction: column; min-height: 0; }
+  #panel section { padding: 8px 10px; border-bottom: 1px solid #2c2c2c; }
+  #panel h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: #9ab; }
+  button, select, input[type=text], input[type=number] { background: #2a2a2a; color: #eee; border: 1px solid #444; border-radius: 4px; padding: 3px 8px; font: inherit; }
+  button { cursor: pointer; } button:hover { background: #383838; } button:disabled { opacity: .4; cursor: default; }
+  button.pos { border-color: var(--pos); } button.neg { border-color: var(--neg); } button.unc { border-color: var(--unc); }
+  button.primary { background: #1d4f7a; border-color: #3a8fd0; }
+  button.big { font-size: 14px; padding: 6px 12px; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 3px 0; }
+  .row label { display: flex; align-items: center; gap: 4px; }
+  .note { color: #789; font-size: 11px; }
+  .info-btn { width: 20px; height: 20px; padding: 0; border-radius: 50%; font: italic bold 12px Georgia, serif; line-height: 18px; }
+  .info-btn[aria-expanded="true"] { background: #3cf3; border-color: var(--cand); }
+  .help-pop { display: none; background: #1d2630; border: 1px solid #3a4b5c; border-radius: 6px; padding: 8px 10px; margin: 4px 0 6px;
+    font-size: 12px; line-height: 1.45; color: #cdd6df; }
+  .help-pop.open { display: block; }
+  .help-pop dt { font-weight: bold; color: #fff; margin-top: 6px; } .help-pop dt:first-child { margin-top: 0; }
+  .help-pop dd { margin: 2px 0 0 0; } .help-pop .when { color: #9ab; }
+  input[type=range] { width: 130px; }
+  details#advanced { margin-top: 6px; } details#advanced summary { cursor: pointer; color: #9ab; }
+  details#advanced[open] { background: #161b20; border-radius: 6px; padding: 4px 6px 6px; }
+  #loadstate { font-size: 11px; color: #ffd84d; padding: 4px 10px 0; min-height: 0; }
+  #loadstate:empty { display: none; }
+  #status { font-size: 12px; color: #9cf; min-height: 1.3em; padding: 6px 10px; border-bottom: 1px solid #2c2c2c; }
+  #error { display: none; font-size: 12px; color: #fcc; background: #4a1414; border-bottom: 1px solid #a33; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #error b { float: right; cursor: pointer; padding: 0 4px; color: #f99; }
+  .chip.out { border-style: dashed; color: #f99; }
+  .pt.out, .bx.out { opacity: .5; outline: 2px dashed #f66; outline-offset: 2px; }
+  .extent { border: 2px dashed #ffd84d; box-sizing: border-box; pointer-events: none; box-shadow: 0 0 0 1px #0008; }
+  .hole { background: repeating-linear-gradient(45deg, #0006 0 6px, #0000 6px 12px); pointer-events: none; }
+  #help a { color: #ffd84d; cursor: pointer; }
+  #anns { max-height: 70px; overflow: auto; }
+  .chip { display: inline-flex; align-items: center; gap: 3px; margin: 1px 3px 1px 0; padding: 0 5px; border-radius: 9px; font-size: 11px; cursor: pointer; border: 1px solid; }
+  .chip.pos { border-color: var(--pos); } .chip.neg { border-color: var(--neg); } .chip.uncertain { border-color: var(--unc); }
+  .chip b { cursor: pointer; padding: 0 2px; color: #aaa; }
+  #gallery-wrap { flex: 1; overflow: auto; min-height: 0; padding: 8px; }
+  #gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; }
+  .card { position: relative; background: #000; border: 2px solid #333; border-radius: 4px; cursor: pointer; user-select: none; }
+  .card canvas { display: block; width: 100%; aspect-ratio: 1; image-rendering: auto; }
+  .card .meta { position: absolute; left: 0; right: 0; bottom: 0; background: #000b; font-size: 10px; padding: 1px 4px; display: flex; justify-content: space-between; }
+  .card .badge { position: absolute; top: 2px; right: 2px; font-size: 10px; padding: 0 5px; border-radius: 8px; background: #000c; display: none; }
+  .card.pos { border-color: var(--pos); } .card.neg { border-color: var(--neg); } .card.uncertain { border-color: var(--unc); }
+  .card.pos .badge, .card.neg .badge, .card.uncertain .badge { display: block; }
+  .card.sel { outline: 3px solid var(--sel); }
+  .card.hover { box-shadow: 0 0 0 3px #fff8; }
+  .card.done { opacity: .55; }
+  /* map overlays */
+  .pt { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; pointer-events: none; }
+  .pt.pos { background: var(--pos); } .pt.neg { background: var(--neg); } .pt.uncertain { background: var(--unc); }
+  .bx { border: 2px solid; box-sizing: border-box; pointer-events: none; }
+  .bx.pos { border-color: var(--pos); } .bx.neg { border-color: var(--neg); } .bx.uncertain { border-color: var(--unc); }
+  .cand { border: 2px solid var(--cand); box-sizing: border-box; cursor: pointer; }
+  .cand.sel { border-color: var(--sel); background: #ff02; } .cand.hover { border-width: 4px; }
+  .cand.pos { border-color: var(--pos); } .cand.neg { border-color: var(--neg); } .cand.uncertain { border-color: var(--unc); }
+  #compare { position: absolute; z-index: 30; inset: 8px 8px 8px 8px; background: #181818ee; border: 1px solid #444; border-radius: 8px; padding: 10px; overflow: auto; display: none; }
+  #compare .cols { display: flex; gap: 12px; } #compare .col { flex: 1; min-width: 0; }
+  #compare h4 { margin: 4px 0; } #compare .sub { color: #9ab; font-size: 12px; margin-bottom: 6px; }
+  #compare .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+  .card.both { border-color: #4c4; } .card.only { border-color: var(--unc); }
+  #runinfo { font-size: 11px; color: #9ab; min-height: 1.2em; margin-top: 2px; }
+  .drag { border: 2px dashed #fff; background: #fff2; pointer-events: none; }
+  #grid { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+  #attr { position: absolute; z-index: 10; bottom: 4px; left: 8px; font-size: 11px; background: #000a; padding: 2px 6px; border-radius: 4px; }
+  #help { position: absolute; z-index: 10; top: 8px; left: 8px; background: #000b; padding: 6px 10px; border-radius: 6px; font-size: 12px; max-width: 380px; }
+  #mode { display: inline-flex; border: 1px solid #555; border-radius: 6px; overflow: hidden; margin: 4px 0 2px; }
+  #mode button { border: 0; border-radius: 0; padding: 4px 10px; background: #222; }
+  #mode button.on.pos { background: #1f5f1f; } #mode button.on.neg { background: #6a1d1d; }
+  #legend { position: absolute; z-index: 10; bottom: 28px; left: 8px; background: #000b; padding: 5px 8px; border-radius: 6px; font-size: 11px; display: none; }
+  #legend .bar { width: 160px; height: 8px; border-radius: 3px; margin: 3px 0;
+    background: linear-gradient(90deg, rgb(0,0,255), rgb(200,150,255) 50%, rgb(255,0,0)); }
+  #legend .ends { display: flex; justify-content: space-between; color: #bbb; }
+  #hint { position: absolute; z-index: 20; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #000d; color: #ffd84d;
+    padding: 8px 14px; border-radius: 6px; font-size: 13px; pointer-events: none; display: none; }
+  #banner { position: absolute; z-index: 40; top: 0; left: 0; right: 0; background: #3b3416; color: #ffe; padding: 6px 10px; font-size: 13px; display: none; }
+  #banner b { float: right; cursor: pointer; padding: 0 6px; }
+  #wake { position: fixed; inset: 0; z-index: 100; background: #111; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px; font-size: 15px; }
+  #wake .bar { width: 320px; height: 8px; background: #333; border-radius: 4px; overflow: hidden; }
+  #wake .bar div { height: 100%; width: 0; background: #3a8fd0; transition: width .5s; }
+  #intro { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; }
+  #intro .intro-card { background: #1d1d1d; color: #eee; border: 1px solid #444; border-radius: 8px; padding: 18px 22px; max-width: 440px; margin: 16px; font-size: 14px; line-height: 1.5; }
+  #intro h2 { margin: 0 0 8px; font-size: 18px; } #intro ol { padding-left: 20px; margin: 8px 0 14px; } #intro li { margin-bottom: 6px; }
+  #intro-open { position: absolute; z-index: 45; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; font-weight: bold; }
+  #try-out { font-size: 12px; color: #cfe; }
+  kbd { background: #333; border-radius: 3px; padding: 0 4px; }
+</style>
+</head>
+<body>
+<div id="wake"><div id="wake-text">Waking up…</div><div class="bar"><div></div></div>
+  <div class="note">The demo sleeps when nobody uses it; the first visit loads the map data (about a minute).</div></div>
+<div id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title"><div class="intro-card">
+  <h2 id="intro-title">Click any spot to find similar spots</h2>
+  <div>Search Vienna's aerial images for things that look alike.</div>
+  <ol>
+    <li><b>Click</b> on something on the map — a roof, a sports field, a parking lot. Similar spots across the city light up and are listed on the right.</li>
+    <li><b>Refine:</b> mark results <span style="color:#7d7">✓ Like this</span> or <span style="color:#e77">✗ Not this</span>. With 2 of each, a finder is trained on your examples.</li>
+    <li>Or press a <b>“Try it”</b> button for a ready-made example.</li>
+  </ol>
+  <button id="intro-close" class="primary">Start</button>
+</div></div>
+<div id="app">
+  <div id="viewer">
+    <button id="intro-open" title="How does this work?" aria-label="How does this work?">?</button>
+    <div id="banner"><b title="dismiss">×</b>Best on a desktop browser: labelling needs a mouse and a wide screen.</div>
+    <div id="help">Click to add an example. Use the Like / Not toggle to choose its label. <kbd>Alt</kbd>-drag draws a box.
+      <div id="mode" role="group" aria-label="label of the next click">
+        <button id="mode-pos" class="pos on" title="the next click is an example of what you look for">✓ Like this</button>
+        <button id="mode-neg" class="neg" title="the next click is a counter-example (Shift+click flips once)">✗ Not this</button>
+      </div>
+      <div id="area" style="margin-top:4px"></div></div>
+    <div id="legend"><div id="legend-title"></div><div class="bar"></div><div class="ends"><span id="legend-lo"></span><span id="legend-hi"></span></div></div>
+    <div id="hint"></div>
+    <div id="attr"></div>
+    <div id="compare"></div>
+  </div>
+  <div id="panel">
+    <div id="loadstate"></div>
+    <div id="status">loading…</div>
+    <div id="error"><b title="dismiss">×</b><span></span></div>
+    <section id="try" style="display:none">
+      <h3>Try it</h3>
+      <div class="row" id="try-buttons"></div>
+      <div class="row"><span id="try-out"></span><span style="flex:1"></span><button id="try-copy" style="display:none" title="copy these labels into a new class of your own">Use as starting point</button></div>
+    </section>
+    <section>
+      <h3>Your classes</h3>
+      <div class="row">
+        <select id="sessions" title="switch class" style="flex:1; min-width:120px"></select>
+        <button id="new" title="start a new class">New</button>
+        <button id="del" title="delete this class">Delete</button>
+      </div>
+      <div class="row">
+        <label style="flex:1">name <input type="text" id="name" placeholder="what you look for, e.g. pools" style="flex:1; min-width:100px"></label>
+      </div>
+      <div class="row">
+        <button id="export" title="download this class as JSON">Export</button>
+        <button id="export-all" title="download every class as one JSON list">Export all</button>
+        <button id="import" title="load one class or a list of classes">Import</button><input type="file" id="file" accept="application/json" hidden>
+        <span class="note">Saved in this browser.</span><span id="srv" class="note"></span>
+      </div>
+    </section>
+    <section>
+      <h3>Examples <span id="counts" style="color:#789"></span></h3>
+      <div id="anns"></div>
+      <div class="row"><button id="clear-anns">Clear examples</button></div>
+    </section>
+    <section>
+      <h3>Search</h3>
+      <div class="row">
+        <button id="find" class="primary">Find similar</button>
+        <label><input type="checkbox" id="heat" checked> overlay</label>
+        <label>opacity <input type="range" id="opacity" min="0" max="100" value="60"></label>
+        <label><input type="checkbox" id="showcands"> boxes</label>
+      </div>
+      <details id="advanced">
+        <summary>Advanced</summary>
+        <div class="row" id="variant-row" style="display:none">
+          <label title="feature store to search (same labels on every variant)">features <select id="variant"></select></label>
+        </div>
+        <div class="row">
+          <label>method <select id="retriever">
+            <option value="auto">automatic (trained finder from 2 Like + 2 Not)</option><option value="prototype">quick match</option><option value="logistic">trained finder</option></select></label>
+          <button class="info-btn" id="retriever-info" title="What do the methods do?" aria-expanded="false" aria-controls="retriever-help">i</button>
+        </div>
+        <div class="help-pop" id="retriever-help" role="note">
+          <dl>
+            <dt>Quick match</dt>
+            <dd>Averages the features of your Like examples into one query, subtracts the average of the Not examples
+              (× <i>negative weight</i>) and ranks every spot of the map by cosine similarity to it. Works from a single
+              click, needs no training. Spots above <i>min cosine</i> are shown.
+              <div class="when">Best for: the first clicks, or objects that look alike everywhere.</div></dd>
+            <dt>Trained finder</dt>
+            <dd>Trains a small classifier (logistic regression) on your Like and Not examples, plus random spots of the map
+              as background (most of the map is not your object). Scores are probabilities; spots above <i>min probability</i>
+              are shown. It learns <i>which</i> features matter, so it separates look-alikes once you have labelled a few
+              (e.g. pools vs. blue roofs). Retrained after every label.
+              <div class="when">Best for: refining after a few rounds.</div></dd>
+            <dt>Automatic</dt>
+            <dd>Quick match until you have at least 2 Like and 2 Not examples, then the trained finder.
+              <div class="when">Recommended default.</div></dd>
+          </dl>
+          <div class="when">Use <b>Compare</b> to see both on the same labels side by side.</div>
+        </div>
+        <div class="row">
+          <label>show <select id="selection"><option value="top">best first</option><option value="uncertain">most uncertain</option><option value="diverse">most diverse</option></select></label>
+          <button id="cmp" title="quick match vs trained finder on the same labels">Compare</button>
+        </div>
+        <div class="row"><label>min cosine <input type="range" id="min_score" min="0.3" max="0.95" step="0.01"><span id="min_score_v"></span></label></div>
+        <div class="row"><label>min probability <input type="range" id="min_prob" min="0.1" max="0.95" step="0.05"><span id="min_prob_v"></span></label></div>
+        <div class="row"><label>negative weight <input type="range" id="neg_weight" min="0" max="1" step="0.05"><span id="neg_weight_v"></span></label>
+          <label>max <input type="number" id="max_candidates" min="1" max="1000" style="width:60px"></label></div>
+        <div class="row">
+          <label><input type="checkbox" id="showscores"> show scores</label>
+          <label title="DINOv3 patch boundaries (16 px)"><input type="checkbox" id="showgrid"> patch grid</label>
+        </div>
+        <div id="runinfo"></div>
+      </details>
+    </section>
+    <section>
+      <h3>Results <span id="ccount" style="color:#789"></span></h3>
+      <div class="row">
+        <button id="selall">Select all</button><button id="selnone">None</button>
+        <button id="lpos" class="pos" disabled>✓ Like this</button>
+        <button id="lneg" class="neg" disabled>✗ Not this</button>
+        <button id="lunc" class="unc" disabled>? Unsure</button>
+      </div>
+    </section>
+    <div id="gallery-wrap"><div id="gallery"></div></div>
+  </div>
+</div>
+
+<script>
+function loadOSD(src, next) { const s = document.createElement('script'); s.src = src; s.onload = () => window.osdReady(); s.onerror = next; document.head.appendChild(s); }
+const osdLoaded = new Promise((res) => { window.osdReady = res;
+  loadOSD('https://cdn.jsdelivr.net/npm/openseadragon@4.1.0/build/openseadragon/openseadragon.min.js', () => loadOSD('/static/js/openseadragon.min.js', () => alert('OpenSeadragon failed to load'))); });   // the local copy (devcontainer only, not in the image) is the offline fallback
+
+(async () => {
+  await osdLoaded;
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const rid = () => Math.random().toString(16).slice(2, 14);
+  const nowIso = () => new Date().toISOString().replace(/\.\d+Z$/, '+00:00');
+  const store = {   // localStorage that never throws (private windows, blocked storage)
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+  };
+
+  // ---- one id per browser tab + an increasing sequence number: the server skips a queued search of this tab
+  //      when a newer one arrived (design §4) ---------------------------------------------------------------------------
+  let CLIENT = null;
+  try { CLIENT = sessionStorage.getItem('satfinder.client'); if (!CLIENT) { CLIENT = rid(); sessionStorage.setItem('satfinder.client', CLIENT); } } catch (e) { CLIENT = rid(); }
+  let SEQ = 0;
+  const nextSeq = () => ++SEQ;
+
+  // ---- desktop banner ---------------------------------------------------------------------------------------------------
+  const coarseOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+  if ((window.innerWidth < 900 || coarseOnly) && !store.get('satfinder.banner-dismissed')) $('banner').style.display = 'block';
+  $('banner').querySelector('b').onclick = () => { $('banner').style.display = 'none'; store.set('satfinder.banner-dismissed', '1'); };
+
+  // ---- intro: once per browser; the ? button opens it again ---------------------------------------------------------------
+  const showIntro = (on) => { $('intro').style.display = on ? 'flex' : 'none'; if (!on) store.set('satfinder.intro-seen', '1'); };
+  $('intro-close').onclick = () => showIntro(false); $('intro-open').onclick = () => showIntro(true);
+  $('intro').onclick = (e) => { if (e.target === $('intro')) showIntro(false); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('intro').style.display === 'flex') showIntro(false); });
+  if (!store.get('satfinder.intro-seen')) showIntro(true);
+
+  // ---- wake-up: wait until the server serves a store (phase "starting" has no zoom yet) ------------------------------
+  async function getJson(path) { try { const r = await fetch(path); if (!r.ok) return null; return await r.json(); } catch (e) { return null; } }
+  let info = await getJson('/api/info');
+  if (!info || info.zoom === undefined) {
+    $('wake').style.display = 'flex';
+    while (!info || info.zoom === undefined) {
+      const h = await getJson('/api/health');
+      const pr = h && h.download_progress, pct = pr && pr[1] ? Math.round(100 * pr[0] / pr[1]) : null;
+      if (h && h.phase === 'degraded') { $('wake-text').textContent = 'The map data could not be loaded. Please try again later.'; }
+      else { $('wake-text').textContent = `Waking up…${pct != null ? ` (${pct} %)` : ''}`; $('wake').querySelector('.bar div').style.width = (pct || 2) + '%'; }
+      await sleep(2000);
+      info = await getJson('/api/info');
+    }
+    $('wake').style.display = 'none';
+  }
+  const Z = info.zoom, WORLD = 256 * 2 ** Z, P = info.patch_size, CARD = 160;
+  let phase = info.phase;
+  $('attr').textContent = info.attribution;
+  const status = (t) => { $('status').textContent = t; };
+
+  // ---- errors: a sticky banner with the server's detail; each source clears only its own error -----------------------
+  let errSrc = null;
+  function showError(msg, src) { errSrc = src; $('error').style.display = 'block'; $('error').querySelector('span').textContent = msg; }
+  function clearError(src) { if (src === undefined || src === errSrc) { errSrc = null; $('error').style.display = 'none'; } }
+  $('error').querySelector('b').onclick = () => clearError();
+  async function describeError(r, what) {
+    let d = null; try { d = await r.json(); } catch (e) {}
+    if (r.status === 503) return `${what}: the map data is still loading — try again in a moment.`;
+    let msg = d && d.detail;
+    if (Array.isArray(msg)) msg = msg.map(e => `${(e.loc || []).filter(k => k !== 'body').join('.') || 'request'}: ${e.msg}`).join('\n');   // pydantic validation
+    else if (msg && typeof msg !== 'string') msg = JSON.stringify(msg);
+    return `${what} failed — HTTP ${r.status}${r.statusText ? ' ' + r.statusText : ''}\n${msg || '(no details from server)'}`;
+  }
+  async function post(path, body, what) {
+    try { return await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
+    catch (e) { showError(`${what} failed — server unreachable (${e.message})`, what); return null; }
+  }
+  let hintTimer = null;
+  function hint(text) { $('hint').textContent = text; $('hint').style.display = 'block'; clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').style.display = 'none'; }, 2500); }
+
+  // ---- map: the Web-Mercator pyramid streamed from the WMTS service (image coords = global px) --------------------
+  const source = new OpenSeadragon.TileSource({
+    width: WORLD, height: WORLD, tileSize: 256, tileOverlap: 0, minLevel: 0, maxLevel: Z,
+    getTileUrl: (level, x, y) => info.wmts_template.replace('{z}', level).replace('{x}', x).replace('{y}', y),
+  });
+  const viewer = OpenSeadragon({
+    id: 'viewer', prefixUrl: 'https://cdn.jsdelivr.net/npm/openseadragon@4.1.0/build/openseadragon/images/',
+    tileSources: source, showNavigationControl: false, gestureSettingsMouse: { clickToZoom: false },
+    maxZoomPixelRatio: 4, immediateRender: false, imageLoaderLimit: 6,
+  });
+  window.viewer = viewer; window.satfinderInfo = info;  // handy for debugging / e2e tests
+  const vp = () => viewer.viewport;
+  const imgRect = (x, y, w, h) => vp().imageToViewportRectangle(x, y, w, h);
+
+  // ---- feature variants (several stores of the same geometry; the Space serves one) -----------------------------------
+  let variants = info.variants;
+  const LS_VARIANT = 'satfinder.variant';
+  let variant = variants.find(v => v.name === store.get(LS_VARIANT)) || variants[0];
+  function renderVariants() {
+    $('variant-row').style.display = variants.length > 1 ? '' : 'none';
+    $('variant').innerHTML = variants.map(v => `<option value="${v.name}">${v.name} (${v.n_blocks} blocks)</option>`).join('');
+    $('variant').value = variant.name;
+  }
+  // ---- searchable area: the blocks that have embeddings (examples elsewhere cannot be looked up) ------------------
+  let ex0, ey0, ex1, ey1, BP = 0, blockSet = new Set(), areaEls = [];
+  function setArea() {
+    [ex0, ey0, ex1, ey1] = variant.extent_px; BP = variant.block_px || 0;
+    blockSet = new Set((variant.blocks_px || []).map(([x, y]) => x + ',' + y));
+  }
+  function inArea(b) {   // a click is inside / a box overlaps at least one loaded block
+    const x0 = Math.max(b[0], ex0), y0 = Math.max(b[1], ey0);
+    const x1 = Math.min(Math.max(b[2], b[0]), ex1 - 1e-6), y1 = Math.min(Math.max(b[3], b[1]), ey1 - 1e-6);
+    if (x1 < x0 || y1 < y0) return false;
+    if (!BP) return true;
+    for (let y = Math.floor(y0 / BP); y <= Math.floor(y1 / BP); y++)
+      for (let x = Math.floor(x0 / BP); x <= Math.floor(x1 / BP); x++) if (blockSet.has(x * BP + ',' + y * BP)) return true;
+    return false;
+  }
+  const stillLoading = () => phase === 'default' || phase === 'loading';
+  const outsideText = () => stillLoading() ? 'This part of Vienna is still loading' : 'Outside the searchable area';
+  function renderArea() {
+    areaEls.forEach(e => viewer.removeOverlay(e)); areaEls = [];
+    const add = (cls, x, y, w, h) => { const el = document.createElement('div'); el.className = cls; viewer.addOverlay({ element: el, location: imgRect(x, y, w, h) }); areaEls.push(el); };
+    add('extent', ex0, ey0, ex1 - ex0, ey1 - ey0);
+    let holes = 0;
+    if (BP) for (let y = ey0; y < ey1; y += BP) for (let x = ex0; x < ex1; x += BP) if (!blockSet.has(x + ',' + y)) { add('hole', x, y, BP, BP); holes++; }
+    const [, s, , n] = variant.extent_lonlat || [0, 0, 0, 0];
+    const mpp = 40075016.686 * Math.cos(((s + n) / 2) * Math.PI / 180) / WORLD;   // metres per global px
+    const km = (v) => (v * mpp / 1000).toFixed(1);
+    $('area').innerHTML = `<span style="color:#ffd84d">┅</span> ${stillLoading() ? 'loaded so far' : 'searchable area'}: ${km(ex1 - ex0)} × ${km(ey1 - ey0)} km`
+      + (holes ? ` (hatched = no data)` : '') + ` · <a id="goto-area">zoom to it</a>`;
+    $('goto-area').onclick = () => vp().fitBounds(imgRect(ex0, ey0, ex1 - ex0, ey1 - ey0));
+  }
+  const outsideExamples = () => session.annotations.map((a, i) => [a, i + 1]).filter(([a]) => a.label !== 'uncertain' && !inArea(a.box)).map(([, k]) => k);
+  function checkArea(what) {
+    const out = outsideExamples(); if (!out.length) return true;
+    showError(`${what} skipped — example ${out.map(k => '#' + k).join(', ')} ${out.length > 1 ? 'lie' : 'lies'} outside the area with data (yellow dashed outline)` +
+      (stillLoading() ? '; that part of Vienna is still loading.' : '.') + `\nRemove ${out.length > 1 ? 'them' : 'it'} with × on the chip, or click inside the area.`, 'area');
+    return false;
+  }
+  setArea(); renderVariants();
+  const START_ZOOM = 2;   // the first view: the searchable area, zoomed in 2x on its centre
+  viewer.addHandler('open', () => { vp().fitBounds(imgRect(ex0, ey0, ex1 - ex0, ey1 - ey0), true); vp().zoomBy(START_ZOOM, undefined, true); renderArea(); });
+  const flyTo = (box) => { const w = Math.max(box[2] - box[0], 160), h = Math.max(box[3] - box[1], 160);
+    vp().fitBounds(imgRect((box[0] + box[2]) / 2 - w * 1.5, (box[1] + box[3]) / 2 - h * 1.5, w * 3, h * 3)); };
+
+  // ---- classes (sessions; labels only, kept in this browser) -------------------------------------------------------------
+  let session = null, candidates = [], selected = new Set(), lastIdx = -1, rounds = 0, showcase = null, lastIteration = null;
+  const LS = 'satfinder.session.', LS_INDEX = 'satfinder.sessions';
+  const newSession = (name = 'untitled') => ({ id: rid(), name, schema_id: variant.schema_id, zoom: Z, created_at: nowIso(), updated_at: nowIso(),
+    params: { ...info.default_params }, annotations: [], iterations: [] });
+  const localIndex = () => { try { return JSON.parse(store.get(LS_INDEX) || '[]'); } catch (e) { return []; } };
+  let saveTimer = null;
+  function save() {
+    session.updated_at = nowIso(); session.iterations = [];   // a class stores labels only
+    store.set(LS + session.id, JSON.stringify(session));
+    const idx = localIndex().filter(s => s.id !== session.id); idx.unshift({ id: session.id, name: session.name, updated_at: session.updated_at });
+    store.set(LS_INDEX, JSON.stringify(idx));
+    renderSessionList();
+    if (info.sessions_enabled) { clearTimeout(saveTimer); saveTimer = setTimeout(() => fetch('/api/sessions/' + session.id,
+      { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(session) }).then(r => { $('srv').textContent = r.ok ? ' · server copy ✓' : ' · server save failed'; }), 400); }
+  }
+  // every class that comes from storage or a file passes the server's session rule (zoom refused, older features re-anchored)
+  async function checkSession(s) {
+    const r = await post('/api/sessions/check', s, 'Loading the class');
+    if (!r) return { session: s, status: 'ok' };   // server unreachable: use it as it is
+    if (r.status === 409) { const d = await r.json(); return { refused: d.detail }; }
+    if (!r.ok) return { refused: await describeError(r, 'Loading the class') };
+    return await r.json();
+  }
+  async function openSession(s, how = 'opened') {
+    const c = await checkSession(s);
+    if (c.refused) { showError(c.refused, 'session'); return false; }
+    clearError('session');
+    loadSession(c.session);
+    save();
+    const n = session.annotations.length;
+    status(c.status === 'reanchored' ? `Labels from an older feature set; results recomputed (“${session.name}”, ${n} examples)`
+      : `${how} “${session.name}” (${n} example${n === 1 ? '' : 's'})`);
+    if (session.annotations.some(a => a.label === 'pos')) scheduleSearch(0);
+    return true;
+  }
+  function loadSession(s) {
+    session = s; candidates = []; selected.clear(); lastIdx = -1; showcase = null; lastIteration = null;
+    s.iterations = [];
+    $('name').value = s.name; s.params = { ...info.default_params, ...s.params };   // sessions saved by older versions get the new defaults
+    for (const k of ['min_score', 'neg_weight', 'max_candidates', 'min_prob', 'retriever', 'selection']) { $(k).value = s.params[k]; } syncParamLabels();
+    clearHeat(); renderAll(); renderTry();
+  }
+  function renderSessionList() {
+    const sel = $('sessions'), idx = localIndex(); sel.innerHTML = '';
+    const unsaved = session && !idx.some(s => s.id === session.id);   // a new class is saved with its first label
+    if (unsaved || !idx.length) { const o = document.createElement('option'); o.value = ''; o.textContent = '— new class —'; sel.appendChild(o); }
+    for (const s of idx) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.name; sel.appendChild(o); }
+    sel.value = session && !unsaved ? session.id : '';
+  }
+  const storedSession = (id) => { try { const raw = store.get(LS + id); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
+
+  // ---- annotations: map overlays + chips ------------------------------------------------------------------------------
+  let annEls = [];
+  const isPoint = (b) => b[2] <= b[0] || b[3] <= b[1];
+  const counts = () => { const c = { pos: 0, neg: 0, uncertain: 0 }; session.annotations.forEach(a => c[a.label]++); return c; };
+  function renderAnnotations() {
+    annEls.forEach(e => viewer.removeOverlay(e)); annEls = [];
+    for (const a of session.annotations) {
+      const el = document.createElement('div');
+      if (isPoint(a.box)) { el.className = 'pt ' + a.label + (inArea(a.box) ? '' : ' out'); viewer.addOverlay({ element: el, location: vp().imageToViewportCoordinates(a.box[0], a.box[1]), placement: 'CENTER' }); }
+      else { el.className = 'bx ' + a.label + (inArea(a.box) ? '' : ' out'); viewer.addOverlay({ element: el, location: imgRect(a.box[0], a.box[1], a.box[2] - a.box[0], a.box[3] - a.box[1]) }); }
+      annEls.push(el);
+    }
+    const c = counts();
+    $('counts').textContent = `(${c.pos} Like · ${c.neg} Not${c.uncertain ? ` · ${c.uncertain} unsure` : ''})`;
+    const box = $('anns'); box.innerHTML = '';
+    session.annotations.forEach((a, i) => { const ch = document.createElement('span'); ch.className = 'chip ' + a.label;
+      const out = !inArea(a.box); if (out) { ch.classList.add('out'); ch.title = 'outside the area with data — remove it'; }
+      ch.textContent = `${out ? '⚠' : ''}${a.label === 'pos' ? '✓' : a.label === 'neg' ? '✗' : '?'}${i + 1} ${a.source === 'candidate' ? '▣' : isPoint(a.box) ? '•' : '▭'}`;
+      ch.onclick = () => flyTo(isPoint(a.box) ? [a.box[0] - 80, a.box[1] - 80, a.box[0] + 80, a.box[1] + 80] : a.box);
+      const x = document.createElement('b'); x.textContent = '×'; x.title = 'remove';
+      x.onclick = (ev) => { ev.stopPropagation(); session.annotations.splice(i, 1); labelsChanged(); };
+      ch.appendChild(x); box.appendChild(ch); });
+    if (!outsideExamples().length) clearError('area');
+  }
+  function addAnnotation(box, label, source = 'manual', candidate_id = null, score = null, patches = null) {
+    session.annotations.push({ id: rid(), box, label, source, candidate_id, score, patches, created_at: nowIso() });
+  }
+
+  // ---- method line: which method runs, and what is still needed for the trained finder ----------------------------
+  function methodLine() {
+    const r = session.params.retriever, c = counts();
+    if (r === 'prototype') return 'Quick match';
+    if (r === 'logistic' || (c.pos >= 2 && c.neg >= 2)) return 'Trained finder';
+    const need = [];
+    if (c.pos < 2) need.push(`${c.pos ? `${2 - c.pos} more` : 2 - c.pos} Like`);
+    if (c.neg < 2) need.push(`${c.neg ? `${2 - c.neg} more` : 2 - c.neg} Not`);
+    return `Quick match — add ${need.join(' and ')} to train a finder`;
+  }
+
+  // ---- candidates: gallery cards + map boxes -------------------------------------------------------------------------
+  const tileCache = new Map();
+  const tileImg = (x, y) => { const k = x + '/' + y; if (!tileCache.has(k)) tileCache.set(k, new Promise((res) => { const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => res(im); im.onerror = () => res(null); im.src = info.wmts_template.replace('{z}', Z).replace('{x}', x).replace('{y}', y); })); return tileCache.get(k); };
+  async function drawCrop(canvas, c) {
+    const tw = (c.px1 - c.px0) * P, th = (c.py1 - c.py0) * P, side = Math.min(768, Math.max(192, Math.max(tw, th) * 2));
+    const cx = (c.px0 + c.px1) / 2 * P, cy = (c.py0 + c.py1) / 2 * P, x0 = cx - side / 2, y0 = cy - side / 2, s = CARD / side;
+    canvas.width = canvas.height = CARD; const ctx = canvas.getContext('2d'); ctx.fillStyle = '#222'; ctx.fillRect(0, 0, CARD, CARD);
+    const jobs = [];
+    for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + side - 1) / 256); ty++)
+      for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + side - 1) / 256); tx++)
+        jobs.push(tileImg(tx, ty).then(im => { if (im) ctx.drawImage(im, (tx * 256 - x0) * s, (ty * 256 - y0) * s, 256 * s, 256 * s); }));
+    await Promise.all(jobs);
+    ctx.strokeStyle = '#ff0'; ctx.lineWidth = 2; ctx.strokeRect((c.px0 * P - x0) * s, (c.py0 * P - y0) * s, tw * s, th * s);
+  }
+  let candEls = new Map(), cardEls = new Map();
+  const stateOf = (c) => { const a = session.annotations.find(a => a.candidate_id === c.id); return a ? a.label : null; };
+  function renderCandidates() {
+    candEls.forEach(e => viewer.removeOverlay(e)); candEls.clear(); cardEls.clear(); $('gallery').innerHTML = '';
+    $('ccount').textContent = candidates.length ? `(${candidates.length}${showcase ? ` · ${showcase.caption}` : ''})` : '';
+    const scores = $('showscores').checked;
+    candidates.forEach((c, i) => {
+      const card = document.createElement('div'); card.className = 'card'; const cv = document.createElement('canvas');
+      card.innerHTML = `<span class="badge"></span><div class="meta"><span>#${i + 1}</span><span>${scores ? `${c.score.toFixed(2)} · ${c.area}p` : ''}</span></div>`; card.prepend(cv);
+      card.onclick = (ev) => select(c, i, ev.shiftKey); card.ondblclick = () => flyTo(c.box);
+      card.title = 'click to select (Shift: range), double-click to fly there';
+      card.onmouseenter = () => hover(c.id, true); card.onmouseleave = () => hover(c.id, false);
+      $('gallery').appendChild(card); cardEls.set(c.id, card); drawCrop(cv, c);
+      if ($('showcands').checked) { const el = document.createElement('div'); el.className = 'cand'; el.onclick = (ev) => { ev.stopPropagation(); select(c, i, false); };
+        el.onmouseenter = () => hover(c.id, true); el.onmouseleave = () => hover(c.id, false);
+        viewer.addOverlay({ element: el, location: imgRect(c.box[0], c.box[1], c.box[2] - c.box[0], c.box[3] - c.box[1]) }); candEls.set(c.id, el); }
+    });
+    paintCandidates();
+  }
+  function paintCandidates() {
+    for (const c of candidates) { const st = stateOf(c), sel = selected.has(c.id);
+      for (const el of [cardEls.get(c.id), candEls.get(c.id)]) { if (!el) continue;
+        el.classList.remove('pos', 'neg', 'uncertain', 'sel', 'done'); if (st) el.classList.add(st, 'done'); if (sel) el.classList.add('sel'); }
+      const b = cardEls.get(c.id)?.querySelector('.badge'); if (b) b.textContent = st === 'pos' ? '✓' : st === 'neg' ? '✗' : st ? '?' : ''; }
+    const n = selected.size; for (const id of ['lpos', 'lneg', 'lunc']) $(id).disabled = n === 0;
+    $('lpos').textContent = `✓ Like this${n ? ' (' + n + ')' : ''}`; $('lneg').textContent = `✗ Not this${n ? ' (' + n + ')' : ''}`; $('lunc').textContent = `? Unsure${n ? ' (' + n + ')' : ''}`;
+  }
+  function hover(id, on) { for (const el of [cardEls.get(id), candEls.get(id)]) el?.classList.toggle('hover', on); }
+  function select(c, i, range) {
+    if (range && lastIdx >= 0) { const [a, b] = [Math.min(i, lastIdx), Math.max(i, lastIdx)]; for (let k = a; k <= b; k++) selected.add(candidates[k].id); }
+    else if (selected.has(c.id)) selected.delete(c.id); else selected.add(c.id);
+    lastIdx = i; paintCandidates();
+  }
+  function labelSelected(label) {   // a batch label counts as one change
+    const ids = [...selected]; if (!ids.length) return;
+    for (const c of candidates.filter(c => selected.has(c.id)))
+      addAnnotation([c.px0 * P, c.py0 * P, c.px1 * P, c.py1 * P], label, 'candidate', c.id, c.score, c.patches);   // the hit patches, not the padded box
+    selected.clear(); paintCandidates(); labelsChanged();
+  }
+
+  // ---- every label change starts a search after a 300 ms pause (a newer change replaces a queued one) -----------------
+  let searchTimer = null;
+  function scheduleSearch(ms = 300) { clearTimeout(searchTimer); searchTimer = setTimeout(() => find(), ms); }
+  function labelsChanged() {
+    save(); renderAnnotations(); paintCandidates();
+    if (session.annotations.some(a => a.label === 'pos')) { status(`${methodLine()} · searching…`); scheduleSearch(); }
+    else { clearTimeout(searchTimer); nextSeq(); if (!showcase) { candidates = []; renderCandidates(); clearHeat(); }
+      status(session.annotations.length ? 'Add a Like example to search' : 'Click on an object to add an example'); }
+  }
+  function waitingNote(seq, base) {   // the browser cannot see the queue: a request pending > 1.5 s is waiting
+    return setTimeout(() => { if (seq === SEQ) status(`Waiting for another search… (${base})`); }, 1500);
+  }
+
+  // ---- discovery ------------------------------------------------------------------------------------------------------
+  async function find() {
+    clearTimeout(searchTimer);
+    if (!session.annotations.some(a => a.label === 'pos')) { status('Click on an object to add a Like example first'); return; }
+    if (!checkArea('Search')) { status('search skipped'); return; }
+    const seq = nextSeq(), t0 = performance.now(), method = methodLine();
+    status(`${method} · searching…`); const wt = waitingNote(seq, method);
+    const r = await post('/api/discover', { annotations: session.annotations, params: session.params, index: rounds, variant: variant.name, client_id: CLIENT, seq }, 'Search');
+    clearTimeout(wt);
+    if (seq !== SEQ) return;   // a newer search or label change came in meanwhile
+    if (!r) { status('search failed'); return; }
+    if (!r.ok) { status('search failed'); showError(await describeError(r, 'Search'), 'Search'); return; }
+    const d = await r.json();
+    if (d.superseded || seq !== SEQ) return;
+    clearError('Search');
+    showcase = null; renderTry();
+    candidates = d.candidates; selected.clear(); lastIdx = -1; rounds++; lastIteration = d.iteration;
+    renderCandidates(); runInfo(d.iteration);
+    status(`${candidates.length} similar spot${candidates.length === 1 ? '' : 's'}, ${((performance.now() - t0) / 1000).toFixed(1)} s · ${methodLine()}` + (variants.length > 1 ? ` · ${variant.name}` : ''));
+    refreshHeat(false, seq);   // the overlay after the gallery
+  }
+
+  function runInfo(it) {
+    const i = it.info || {};
+    const trained = i.train_ms == null ? '' : i.trained === false ? ', already trained' : `, trained in ${Math.round(i.train_ms)} ms`;
+    const what = i.retriever === 'logistic' ? `Trained finder (${i.n_pos} Like / ${i.n_neg} Not patches + ${i.n_bg} background${trained}${i.converged === false ? ', not converged' : ''})`
+      : `Quick match (cosine ≥ ${(+i.boundary).toFixed(2)}${i.fell_back ? ', until 2 Like + 2 Not' : ''})`;
+    $('runinfo').textContent = `${what} · ${i.selection === 'uncertain' ? 'most uncertain' : i.selection === 'diverse' ? 'most diverse' : 'best first'}`;
+  }
+
+  // ---- presets: "Try it" showcase (read-only; trained on the server at startup) ---------------------------------------
+  function renderTry() {
+    const ps = info.presets || [];
+    $('try').style.display = ps.length ? '' : 'none';
+    $('try-buttons').innerHTML = '';
+    for (const p of ps) { const b = document.createElement('button'); b.className = 'primary big'; b.textContent = p.caption; b.dataset.preset = p.name;
+      b.onclick = () => runShowcase(p); $('try-buttons').appendChild(b); }
+    $('try-copy').style.display = showcase ? '' : 'none';
+    if (!showcase) $('try-out').textContent = '';
+  }
+  async function runShowcase(p) {
+    flyTo(p.showcase_box);
+    const seq = nextSeq(), base = `“${p.caption}”`;
+    status(`${base} · searching…`); const wt = waitingNote(seq, base);
+    const r = await post(`/api/presets/${encodeURIComponent(p.name)}/discover`, { variant: variant.name, client_id: CLIENT, seq }, 'Showcase');
+    clearTimeout(wt);
+    if (seq !== SEQ || !r) return;
+    if (!r.ok) { showError(await describeError(r, 'Showcase'), 'Showcase'); status('showcase failed'); return; }
+    const d = await r.json(); if (d.superseded || seq !== SEQ) return;
+    clearError('Showcase');
+    showcase = p; candidates = d.candidates; selected.clear(); lastIdx = -1;
+    renderCandidates(); renderTry(); runInfo(d.iteration);
+    const out = `${d.n_candidates} similar spots, ${(d.ms / 1000).toFixed(1)} s`;
+    $('try-out').textContent = out;
+    status(`${base}: ${out} · label the cards or click the map to start your own class`);
+    refreshHeat(false, seq);
+  }
+  $('try-copy').onclick = async () => {
+    if (!showcase) return;
+    const r = await fetch(`/api/presets/${encodeURIComponent(showcase.name)}?variant=${encodeURIComponent(variant.name)}`);
+    if (!r.ok) { showError(await describeError(r, 'Copying the preset'), 'Showcase'); return; }
+    const p = await r.json(), s = newSession(`${p.name} (my copy)`);
+    s.params = { ...info.default_params, ...p.params };
+    s.annotations = p.annotations.map(a => ({ ...a, id: rid() }));
+    loadSession(s); save(); status(`copied “${p.name}” into your class “${s.name}”`); scheduleSearch(0);
+  };
+
+  // ---- quick match vs trained finder, side by side (Advanced) --------------------------------------------------------
+  async function compareRetrievers() {
+    if (!session.annotations.some(a => a.label === 'pos')) { status('add at least one Like example first'); return; }
+    if (!checkArea('Compare')) { status('compare skipped'); return; }
+    const seq = nextSeq(); status('comparing…'); const wt = waitingNote(seq, 'compare');
+    const r = await post('/api/compare', { annotations: session.annotations, params: session.params, index: 0, variant: variant.name, client_id: CLIENT, seq }, 'Compare');
+    clearTimeout(wt);
+    if (seq !== SEQ) return;
+    if (!r) { status('compare failed'); return; }
+    if (!r.ok) { status('compare failed'); showError(await describeError(r, 'Compare'), 'Compare'); return; }
+    const d = await r.json(); if (d.superseded) return;
+    clearError('Compare');
+    const box = $('compare'); box.style.display = 'block'; box.innerHTML = '';
+    const mP = new Set(d.pairs.map(p => p[0])), mL = new Set(d.pairs.map(p => p[1]));
+    const pct = (v) => Math.round(100 * v) + '%';
+    const head = document.createElement('div');
+    head.innerHTML = `<div class="row"><b>Quick match vs trained finder</b> <span class="sub">same ${session.annotations.length} labels · share of the quick match's top-k that the trained finder also lists:
+      @10 ${pct(d.agreement['10'])} · @20 ${pct(d.agreement['20'])} · @50 ${pct(d.agreement['50'])} · rank correlation ${d.rank_correlation == null ? 'n/a' : d.rank_correlation.toFixed(2)}</span>
+      <span style="flex:1"></span><button id="use-p">Use quick match</button><button id="use-l" class="primary">Use trained finder</button><button id="cmp-close">Close</button></div>
+      <div class="sub">green = found by both · orange = only in this list</div>`;
+    box.appendChild(head);
+    const cols = document.createElement('div'); cols.className = 'cols'; box.appendChild(cols);
+    const column = (title, part, matched) => {
+      const col = document.createElement('div'); col.className = 'col'; const i = part.iteration.info;
+      const t = i.train_ms == null ? '' : ` · trained/queried in ${Math.round(i.train_ms)} ms`;
+      col.innerHTML = `<h4>${title}</h4><div class="sub">${part.candidates.length} results · ${i.retriever === 'logistic' ? 'p ≥ ' : 'cos ≥ '}${(+i.boundary).toFixed(2)}${t}</div>`;
+      const g = document.createElement('div'); g.className = 'grid'; col.appendChild(g);
+      part.candidates.slice(0, 18).forEach((c, k) => { const card = document.createElement('div'); card.className = 'card ' + (matched.has(k) ? 'both' : 'only');
+        const cv = document.createElement('canvas'); card.appendChild(cv);
+        card.insertAdjacentHTML('beforeend', `<div class="meta"><span>#${k + 1}</span><span>${$('showscores').checked ? c.score.toFixed(2) : ''}</span></div>`);
+        card.ondblclick = () => { box.style.display = 'none'; flyTo(c.box); }; g.appendChild(card); drawCrop(cv, c); });
+      cols.appendChild(col);
+    };
+    column('Quick match (cosine to the mean example)', d.prototype, mP); column('Trained finder (logistic regression)', d.logistic, mL);
+    $('cmp-close').onclick = () => { box.style.display = 'none'; status('compare closed'); };
+    $('use-p').onclick = () => { session.params.retriever = 'prototype'; $('retriever').value = 'prototype'; save(); box.style.display = 'none'; find(); };
+    $('use-l').onclick = () => { session.params.retriever = 'logistic'; $('retriever').value = 'logistic'; save(); box.style.display = 'none'; find(); };
+    status(`compared: agreement@20 ${pct(d.agreement['20'])}`);
+  }
+  $('cmp').onclick = compareRetrievers;
+
+  // ---- overlay: a tile layer (register the query once, then immutable tiles, cached by the browser + OSD) ----------------
+  // Tiles live on the block grid in "patch space" (1 px = 1 patch at the finest level). A level-k tile covers 2^k x 2^k
+  // blocks; the server stops at info.max_overlay_k (the Space: 2), so further out the overlay is hidden.
+  const PW = WORLD / P, HEAT_MAX_LEVEL = Math.round(Math.log2(PW));
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  let heat = null, heatTimer = null, reqId = 0;   // heat = { id, q, img, retried }
+  const removeHeat = (h) => { if (h && h.img) { viewer.world.removeItem(h.img); h.img = null; } };
+  const clearHeat = () => { removeHeat(heat); heat = null; renderLegend(); };
+  function overlayAllowed() {   // patches per screen pixel must not exceed what a level-max_k tile resolves
+    // the wider of the current and the target view: the layer must be gone before a zoom-out draws (else OSD would
+    // request the coarsest overlay level for the whole world: hundreds of thousands of tiles)
+    const w = Math.max(vp().getBounds(true).width, vp().getBounds(false).width);
+    const imgW = vp().viewportToImageRectangle(0, 0, w, w).width, px = $('viewer').clientWidth || 1;
+    return imgW / P / px <= 2 ** info.max_overlay_k;
+  }
+  function renderLegend() {
+    const el = $('legend');
+    if (!heat || !$('heat').checked) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    if (!overlayAllowed()) { $('legend-title').textContent = 'Zoom in to see the overlay'; el.querySelector('.bar').style.display = 'none'; $('legend-lo').textContent = $('legend-hi').textContent = ''; return; }
+    el.querySelector('.bar').style.display = '';
+    $('legend-title').textContent = heat.q.probability ? 'Trained finder' : 'Quick match';
+    $('legend-lo').textContent = heat.q.probability ? 'unlikely' : 'less similar';
+    $('legend-hi').textContent = heat.q.probability ? 'likely' : 'more similar';
+  }
+  function heatTileSource(q) {
+    const n = q.tile_patches, bx0 = Math.floor(ex0 / (P * n)), by0 = Math.floor(ey0 / (P * n));
+    const bx1 = Math.ceil(ex1 / (P * n)), by1 = Math.ceil(ey1 / (P * n));
+    return new OpenSeadragon.TileSource({
+      width: PW, height: PW, tileSize: n, tileOverlap: 0, maxLevel: HEAT_MAX_LEVEL, minLevel: HEAT_MAX_LEVEL - q.max_k,
+      getTileUrl: (level, x, y) => {
+        const k = HEAT_MAX_LEVEL - level, s = 2 ** k;   // this tile covers blocks [x·s, (x+1)·s) × [y·s, (y+1)·s)
+        if ((x + 1) * s <= bx0 || x * s >= bx1 || (y + 1) * s <= by0 || y * s >= by1) return BLANK;
+        return `/api/heat/${q.id}/${k}/${x}/${y}.png`;
+      },
+    });
+  }
+  function showHeat(h, old) {   // add the tiled image of h (when zoomed in far enough), then drop the old layer
+    if (!overlayAllowed() || !$('heat').checked) { removeHeat(old); renderLegend(); return; }
+    viewer.addTiledImage({ tileSource: heatTileSource(h.q), x: 0, y: 0, width: 1, opacity: $('opacity').value / 100,
+      success: (e) => {
+        if (heat !== h || h.img) { viewer.world.removeItem(e.item); return; }   // superseded while it was being added
+        h.img = e.item;
+        const done = () => removeHeat(old);
+        e.item.addHandler('fully-loaded-change', (ev) => { if (ev.fullyLoaded) done(); });
+        setTimeout(done, 3000);   // never keep two layers for long
+      } });
+    renderLegend();
+  }
+  async function refreshHeat(force = false, seq = SEQ) {
+    if (!$('heat').checked) { ++reqId; clearHeat(); return; }
+    let body;
+    if (showcase) body = { preset: showcase.name, variant: variant.name };
+    else {
+      const anns = session.annotations.filter(a => a.label !== 'uncertain');
+      if (!anns.some(a => a.label === 'pos') || !checkArea('Overlay')) { ++reqId; clearHeat(); return; }
+      body = { annotations: anns.map(a => ({ box: a.box, label: a.label, patches: a.patches })), params: session.params, variant: variant.name };
+    }
+    const id = ++reqId;
+    const r = await post('/api/heat/query', { ...body, client_id: CLIENT, seq }, 'Overlay');
+    if (id !== reqId || !r) return;
+    if (!r.ok) { clearHeat(); showError(await describeError(r, 'Overlay'), 'Overlay'); return; }
+    clearError('Overlay');
+    const q = await r.json();
+    if (q.superseded) return;
+    if (!force && heat && heat.id === q.id && heat.img) return;   // same labels and settings: the tiles on screen are still right
+    const old = heat, next = { id: q.id, q, img: null, retried: force };
+    heat = next; showHeat(next, old);
+  }
+  viewer.addHandler('tile-load-failed', (e) => {   // e.g. the server restarted and forgot the query: register it again
+    if (heat && e.tiledImage === heat.img && !heat.retried) { heat.retried = true; refreshHeat(true); }
+  });
+  let allowedBefore = null;
+  function checkOverlayZoom() {   // zooming across the overlay limit hides / shows the layer
+    const now = overlayAllowed();
+    if (now === allowedBefore) return;
+    allowedBefore = now;
+    if (heat) { if (!now) removeHeat(heat); else if (!heat.img) showHeat(heat, null); }
+    renderLegend();
+  }
+  viewer.addHandler('viewport-change', checkOverlayZoom);   // fires for animated and immediate changes
+  viewer.addHandler('animation-finish', checkOverlayZoom);
+  const heatLater = () => { clearTimeout(heatTimer); heatTimer = setTimeout(refreshHeat, 150); };
+
+  // ---- DINO patch grid (as v1: white 1 px lines at 25 % opacity, every patch boundary of the extracted area) ------------
+  const gridCanvas = document.createElement('canvas'); gridCanvas.id = 'grid'; $('viewer').appendChild(gridCanvas);
+  const GRID_MIN_PX = 4;   // below this on-screen patch size the lines would merge: hide them
+  function drawGrid() {
+    const ctx = gridCanvas.getContext('2d'), el = $('viewer'), dpr = window.devicePixelRatio || 1;
+    gridCanvas.width = el.clientWidth * dpr; gridCanvas.height = el.clientHeight * dpr;
+    gridCanvas.style.width = el.clientWidth + 'px'; gridCanvas.style.height = el.clientHeight + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, el.clientWidth, el.clientHeight);
+    if (!$('showgrid').checked) return true;
+    const toScreen = (x, y) => vp().imageToViewerElementCoordinates(new OpenSeadragon.Point(x, y));
+    const cell = toScreen(P, 0).x - toScreen(0, 0).x;
+    if (cell < GRID_MIN_PX) return false;
+    const b = vp().viewportToImageRectangle(vp().getBounds(true));
+    const x0 = Math.max(b.x, ex0), y0 = Math.max(b.y, ey0), x1 = Math.min(b.x + b.width, ex1), y1 = Math.min(b.y + b.height, ey1);
+    if (x1 <= x0 || y1 <= y0) return true;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 1; ctx.beginPath();
+    const tl = toScreen(x0, y0), br = toScreen(x1, y1);
+    for (let gx = Math.ceil(x0 / P) * P; gx <= x1; gx += P) { const sx = Math.round(toScreen(gx, 0).x) + 0.5; ctx.moveTo(sx, tl.y); ctx.lineTo(sx, br.y); }
+    for (let gy = Math.ceil(y0 / P) * P; gy <= y1; gy += P) { const sy = Math.round(toScreen(0, gy).y) + 0.5; ctx.moveTo(tl.x, sy); ctx.lineTo(br.x, sy); }
+    ctx.stroke(); return true;
+  }
+  viewer.addHandler('update-viewport', drawGrid); window.addEventListener('resize', drawGrid);
+
+  // ---- map interaction: click = example (label from the Like/Not toggle; Shift flips it once), Alt+drag = box -------------
+  let mode = 'pos';
+  function setMode(m) { mode = m; $('mode-pos').classList.toggle('on', m === 'pos'); $('mode-neg').classList.toggle('on', m === 'neg'); }
+  $('mode-pos').onclick = () => setMode('pos'); $('mode-neg').onclick = () => setMode('neg');
+  const labelFor = (shift) => shift ? (mode === 'pos' ? 'neg' : 'pos') : mode;
+  const toImg = (pos) => vp().viewportToImageCoordinates(vp().pointFromPixel(pos));
+  let dragStart = null, dragEl = null;
+  viewer.addHandler('canvas-click', (e) => {
+    if (!e.quick || e.originalEvent.altKey) return; e.preventDefaultAction = true;
+    const p = toImg(e.position);
+    if (!inArea([p.x, p.y, p.x, p.y])) { hint(outsideText()); return; }   // no request: checked against the loaded blocks
+    addAnnotation([p.x, p.y, p.x, p.y], labelFor(e.shift), 'seed'); labelsChanged();
+  });
+  viewer.addHandler('canvas-press', (e) => { if (e.originalEvent.altKey) dragStart = toImg(e.position); });
+  viewer.addHandler('canvas-drag', (e) => {
+    if (!dragStart) return; e.preventDefaultAction = true; const p = toImg(e.position);
+    if (dragEl) viewer.removeOverlay(dragEl); dragEl = document.createElement('div'); dragEl.className = 'drag';
+    viewer.addOverlay({ element: dragEl, location: imgRect(Math.min(dragStart.x, p.x), Math.min(dragStart.y, p.y), Math.abs(p.x - dragStart.x), Math.abs(p.y - dragStart.y)) });
+  });
+  viewer.addHandler('canvas-release', (e) => {
+    if (!dragStart) return; const p = toImg(e.position), s = dragStart; dragStart = null;
+    if (dragEl) { viewer.removeOverlay(dragEl); dragEl = null; }
+    if (Math.abs(p.x - s.x) < 8 || Math.abs(p.y - s.y) < 8) return;
+    const bx = [Math.min(s.x, p.x), Math.min(s.y, p.y), Math.max(s.x, p.x), Math.max(s.y, p.y)];
+    if (!inArea(bx)) { hint(outsideText()); return; }
+    addAnnotation(bx, labelFor(e.originalEvent.shiftKey), 'seed'); labelsChanged();
+  });
+
+  // ---- load status: poll /api/health until the store is final; a phase change refreshes the area and the overlay ----
+  async function pollHealth() {
+    while (!['ready', 'full', 'degraded'].includes(phase)) {
+      await sleep(2000);
+      const h = await getJson('/api/health'); if (!h) continue;
+      const pr = h.download_progress, pct = pr && pr[1] ? Math.round(100 * pr[0] / pr[1]) : null;
+      if (h.phase === phase) { if (stillLoading()) $('loadstate').textContent = `Loading all of Vienna…${pct != null ? ` ${pct} %` : ''} (search works in the outlined area meanwhile)`; continue; }
+      phase = h.phase;
+      const fresh = await getJson('/api/info');
+      if (fresh && fresh.variants) {
+        info = fresh; window.satfinderInfo = info; variants = info.variants;
+        variant = variants.find(v => v.name === variant.name) || variants[0];
+        setArea(); renderVariants(); renderArea(); renderAnnotations(); renderTry();
+        refreshHeat(true);   // re-register: a query made before the swap scored the old store
+      }
+      if (phase === 'full') { $('loadstate').textContent = 'All of Vienna loaded'; setTimeout(() => { if ($('loadstate').textContent === 'All of Vienna loaded') $('loadstate').textContent = ''; }, 6000); }
+      else if (phase === 'degraded') $('loadstate').textContent = 'Could not load all of Vienna; searching the outlined area only.';
+    }
+  }
+  if (stillLoading()) $('loadstate').textContent = 'Loading all of Vienna… (search works in the outlined area meanwhile)';
+
+  // ---- controls --------------------------------------------------------------------------------------------------------
+  function syncParamLabels() { for (const k of ['min_score', 'neg_weight', 'min_prob']) $(k + '_v').textContent = (+session.params[k]).toFixed(2); }
+  for (const k of ['min_score', 'neg_weight', 'min_prob']) $(k).oninput = () => { session.params[k] = +$(k).value; syncParamLabels(); save(); if (k === 'neg_weight') heatLater(); };
+  for (const k of ['retriever', 'selection']) $(k).onchange = () => { session.params[k] = $(k).value; save(); };
+  $('max_candidates').onchange = () => { session.params.max_candidates = Math.max(1, Math.min(1000, +$('max_candidates').value || 100)); save(); };
+  $('variant').onchange = () => {
+    variant = variants.find(v => v.name === $('variant').value); setArea(); renderArea(); renderAnnotations();
+    store.set(LS_VARIANT, variant.name);
+    if (session.annotations.some(a => a.label === 'pos')) find(); else { refreshHeat(); status(`features: ${variant.name}`); }
+  };
+  $('name').onchange = () => { session.name = $('name').value.trim() || 'untitled'; save(); };
+  $('find').onclick = () => find();
+  $('lpos').onclick = () => labelSelected('pos'); $('lneg').onclick = () => labelSelected('neg'); $('lunc').onclick = () => labelSelected('uncertain');
+  $('selall').onclick = () => { candidates.forEach(c => selected.add(c.id)); paintCandidates(); };
+  $('selnone').onclick = () => { selected.clear(); paintCandidates(); };
+  $('clear-anns').onclick = () => { session.annotations = []; labelsChanged(); };
+  $('heat').onchange = () => refreshHeat(true); $('opacity').oninput = (e) => { if (heat && heat.img) heat.img.setOpacity(e.target.value / 100); };
+  $('showcands').onchange = renderCandidates; $('showscores').onchange = renderCandidates;
+  $('retriever-info').onclick = () => { const open = $('retriever-help').classList.toggle('open'); $('retriever-info').setAttribute('aria-expanded', open); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('retriever-help').classList.contains('open')) $('retriever-info').click(); });
+  $('showgrid').onchange = () => { store.set('satfinder.grid', $('showgrid').checked ? '1' : ''); if (!drawGrid()) status('zoom in to see the patch grid'); };
+  $('showgrid').checked = store.get('satfinder.grid') === '1';
+  $('new').onclick = () => { loadSession(newSession()); renderSessionList(); status('new class — click on an object to add an example'); };
+  $('sessions').onchange = async () => { const s = storedSession($('sessions').value); if (s && !(await openSession(s, 'switched to'))) renderSessionList(); };
+  $('del').onclick = async () => { if (!confirm(`Delete class “${session.name}”?`)) return; store.del(LS + session.id);
+    store.set(LS_INDEX, JSON.stringify(localIndex().filter(s => s.id !== session.id)));
+    if (info.sessions_enabled) fetch('/api/sessions/' + session.id, { method: 'DELETE' });
+    const rest = localIndex(), next = rest.length ? storedSession(rest[0].id) : null;
+    if (!next || !(await openSession(next))) { loadSession(newSession()); renderSessionList(); } };
+  const exportOf = (s) => ({ format: 'satfinder-session', version: 1, session: { ...s, iterations: [] } });
+  function download(data, name) { const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); }
+  $('export').onclick = () => download(exportOf(session), `satfinder-${session.name.replace(/\W+/g, '_')}.json`);
+  $('export-all').onclick = () => download(localIndex().map(i => storedSession(i.id)).filter(Boolean).map(exportOf), 'satfinder-classes.json');
+  $('import').onclick = () => $('file').click();
+  $('file').onchange = async () => { const f = $('file').files[0]; if (!f) return; $('file').value = '';
+    try {
+      const d = JSON.parse(await f.text()), list = Array.isArray(d) ? d : [d];
+      for (const x of list) { if (!x || x.format !== 'satfinder-session') throw new Error('not a satfinder-session file');
+        if (!(x.version <= 1)) throw new Error('unsupported session version ' + x.version); }
+      const known = new Set(localIndex().map(i => i.id));
+      const sessions = list.map(x => ({ ...x.session, id: known.has(x.session.id) && x.session.id !== session.id ? rid() : x.session.id }));
+      if (sessions.length === 1) { if (!(await openSession(sessions[0], 'imported'))) status('import refused'); return; }
+      const r = await post('/api/sessions/check', sessions, 'Import');
+      if (!r) return;
+      if (!r.ok) { showError(await describeError(r, 'Import'), 'Import'); status('import failed'); return; }
+      const res = (await r.json()).results, ok = res.filter(x => x.status !== 'refused');
+      for (const x of ok) { session = x.session; save(); }   // store every class; show the first
+      if (ok.length) { loadSession(ok[0].session); save(); }
+      const refused = res.filter(x => x.status === 'refused');
+      if (refused.length) showError(refused.map(x => `${x.name}: ${x.detail}`).join('\n'), 'Import');
+      status(`imported ${ok.length} class${ok.length === 1 ? '' : 'es'}${refused.length ? `, ${refused.length} refused` : ''}` +
+        (ok.some(x => x.status === 'reanchored') ? ' · labels from an older feature set; results recomputed' : ''));
+      if (ok.length && session.annotations.some(a => a.label === 'pos')) scheduleSearch(0);
+    } catch (err) { status('import failed: ' + err.message); } };
+
+  function renderAll() { renderAnnotations(); renderCandidates(); }
+  window.satfinder = { get session() { return session; }, get candidates() { return candidates; }, get rounds() { return rounds; },
+    get showcase() { return showcase; }, get lastIteration() { return lastIteration; }, find, labelSelected, selected, setMode, runShowcase };
+
+  // ---- start: an empty new class; the saved classes of this browser are in the class list --------------------------------
+  renderTry();
+  viewer.addHandler('open', () => {
+    loadSession(newSession()); renderSessionList();
+    status(info.presets && info.presets.length ? `Ready — try “${info.presets[0].caption}”, or click an object` : 'Ready — click an object');
+    pollHealth();
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Central Graz (Hauptplatz / Schlossberg / Kunsthaus, v1 "central" preset, ~2.6 x 2.8 km).
+# No high-resolution open Graz orthophoto WMTS found; source is the Austria-wide basemap.at
+# orthophoto (nominal ~29 cm, served up to z20). z18 ≈ 0.41 m/px at Graz' latitude.
+name: graz_central
+bbox: {min_lat: 47.060, max_lat: 47.085, min_lon: 15.425, max_lon: 15.460}
+zoom: 18
+source:
+  kind: wmts
+  url_template: "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg"
+  layer: bmaporthofoto30cm
+attribution: "Datenquelle: basemap.at (CC BY 4.0)"

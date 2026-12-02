@@ -1,0 +1,8 @@
+id: dbb500_c1024_fp16
+variant: debiased-black-s500
+description: Phase 3.2 (INSID3 reference code) — project out the top-500 positional directions estimated from a black window (basis black_window), then centre and store fp16.
+stages:
+  - l2norm
+  - {debias: {basis: black_window, s: 500}}
+  - {pca: {dim: 1024}}
+  - fp16

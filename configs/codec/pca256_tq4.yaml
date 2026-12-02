@@ -1,0 +1,7 @@
+id: pca256_tq4
+description: PCA 1024 -> 256 followed by TurboQuant at 4 bits per coordinate (130 bytes per patch).
+stages:
+  - l2norm
+  - {pca: {dim: 256}}
+  - {rotate: {seed: 0}}
+  - {tq: {bits: 4}}

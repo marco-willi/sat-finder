@@ -1,17 +1,9 @@
-# Development directories not needed for HF Spaces deployment
-archive/
-notebooks/
-scripts/
-docs/
-config/
 data/
 logs/
+notebooks/
+tests/
+docs/
+.pi/
+.claude/
 .devcontainer/
-
-# Development files
-Makefile
-.pre-commit-config.yaml
-.gitignore
-
-# Git internals
-.git/
+static/tiles*

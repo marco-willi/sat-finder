@@ -1,0 +1,10 @@
+# graz_central at z19 (~0.20 m/px). basemap.at's native ~29 cm means z19 adds only modest detail
+# over z18 (much less than Vienna lb2024 at z19); z20 is essentially upsampled.
+name: graz_central_z19
+bbox: {min_lat: 47.060, max_lat: 47.085, min_lon: 15.425, max_lon: 15.460}
+zoom: 19
+source:
+  kind: wmts
+  url_template: "https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg"
+  layer: bmaporthofoto30cm
+attribution: "Datenquelle: basemap.at (CC BY 4.0)"

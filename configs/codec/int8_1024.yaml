@@ -1,0 +1,5 @@
+id: int8_1024
+description: Unit-normalised 1024-d vectors, one INT8 scale per dimension. 2x smaller than fp16.
+stages:
+  - l2norm
+  - {int8: {granularity: dim}}

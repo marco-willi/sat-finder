@@ -1,0 +1,8 @@
+id: dbe4_c1024_fp16
+variant: debiased-empirical-s4
+description: Phase 3.2 (ours) — project out the top-4 positional directions measured from real features (per-position means over 3000 tiles outside the eval test area; basis empirical), then centre and store fp16.
+stages:
+  - l2norm
+  - {debias: {basis: empirical, s: 4}}
+  - {pca: {dim: 1024}}
+  - fp16

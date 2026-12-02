@@ -1,0 +1,17 @@
+# What the demo Space serves (read by app.py and scripts/serve.py; see docs/designs/publish_demo.md §2).
+# Representation shipped to the online app (Phase B decision, docs/compression_benchmark.md).
+# All codecs stay available via configs/codec/<id>.yaml; this only names the default.
+codec: pca256_int8      # 256 B/patch, ~2.7 GB for all Vienna, ~1 s/query on 2 cores, classifier AP within 2-6 % of raw
+store: original_large_patch16_dinov3_z18_w512c256_pca256_int8_1b37b786   # lb2024 until the summer freeze (step 7b.1)
+region: vienna_full     # basemap URL, layer, attribution
+dataset:
+  repo: marco-willi/sat-finder-v2-data
+  revision: 4d3d738bd91af42e9e80b380f9216b9a6c57a1e5   # make publish-store, 2026-11-06 (lb2024 trial store)
+presets: [sport_fields, solar_panels]  # configs/presets/<name>.json; checked by scripts/make_preset.py (solar_panels: --no-truth, by eye)
+# option 2 (default store + one swap; chosen by the 7a.3 cold starts, docs/space.md); active iff default_store
+# is set. Area: 4 x 3 blocks in Favoriten (sports fields) + 6 blocks with the solar-panel labels (`make_default_store.py --blocks`, 78 MB).
+default_store: original_large_patch16_dinov3_z18_w512c256_pca256_int8_1b37b786__default
+default_blocks: [[17859, 11361], [17867, 11358], [17868, 11361], [17868, 11362], [17869, 11361], [17869, 11362], [17871, 11367], [17871, 11368], [17871, 11369], [17872, 11367], [17872, 11368], [17872, 11369], [17873, 11367], [17873, 11368], [17873, 11369], [17874, 11367], [17874, 11368], [17874, 11369]]
+fallback_quality: pca512_int8   # ~= raw quality, 5.3 GB, ~9.5 s/query (too slow / large for CPU Basic as is)
+fallback_size: pca128_int8      # 1.3 GB, ~1.1 s/query, 5-15 % lower classifier AP
+raw_reference: fp16_1024        # local only (21 GB), never deployed; reranking with it does not pay off
